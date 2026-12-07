@@ -1,0 +1,164 @@
+'use client';
+
+import {
+  Check,
+  Clock,
+  Crown,
+  LogOut,
+  Play,
+  Plus,
+  WifiOff,
+} from 'lucide-react';
+import { cn } from '../../lib/utils';
+import { PlayerAvatar } from './card-art';
+import RoomHeader from './room-header';
+import type { RoomState } from './types';
+
+export default function LobbyScreen({
+  room,
+  busy,
+  onReady,
+  onStart,
+  onLeave,
+  onCloseRoom,
+}: {
+  room: RoomState;
+  busy: boolean;
+  onReady: (ready: boolean) => void;
+  onStart: () => void;
+  onLeave: () => void;
+  onCloseRoom: () => void;
+}) {
+  const me = room.playerId;
+  const self = room.players.find((p) => p.id === me);
+  const connected = room.players.filter((p) => p.connected);
+  const canStart =
+    me === room.host &&
+    connected.length >= 2 &&
+    connected.every((p) => p.ready);
+
+  return (
+    <section className="pb-16">
+      <RoomHeader
+        code={room.code}
+        playerCount={room.players.length}
+        isHost={room.host === me}
+        busy={busy}
+        onCloseRoom={onCloseRoom}
+      />
+
+      <div className="pt-8">
+        <h1 className="text-3xl font-extrabold text-ink sm:text-4xl">
+          รอแมวให้ครบวง
+        </h1>
+        <p className="mt-2 text-sm text-ink-2 sm:text-base">
+          แชร์ลิงก์หรือรหัสห้องให้เพื่อน แล้วกดพร้อมเมื่ออยากเริ่มเล่น
+        </p>
+
+        <div className="my-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4">
+          {room.players.map((p) => (
+            <div
+              key={p.id}
+              className={cn(
+                'flex flex-col items-center gap-3 rounded-2xl border-2 border-ink bg-paper-3 p-4 text-center shadow-(--shadow-sm)',
+                p.ready && 'bg-mint/45',
+                !p.connected && 'opacity-65'
+              )}
+            >
+              <PlayerAvatar avatar={p.avatar} size="lg" />
+              <div className="min-w-0 max-w-full space-y-1">
+                <b className="block truncate text-sm font-bold text-ink">
+                  {p.name}
+                  {p.id === me ? ' (คุณ)' : ''}
+                </b>
+                <div className="flex flex-wrap items-center justify-center gap-1 text-xs">
+                  {p.id === room.host && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-ink bg-amber px-2 py-0.5 font-semibold text-ink">
+                      <Crown className="size-3" aria-hidden="true" />
+                      <span>เจ้าของห้อง</span>
+                    </span>
+                  )}
+                  <span
+                    className={cn(
+                      'inline-flex items-center gap-1 rounded-full border border-ink px-2 py-0.5 font-semibold',
+                      p.ready
+                        ? 'bg-mint text-ink'
+                        : 'bg-paper text-ink-2'
+                    )}
+                  >
+                    {p.ready ? (
+                      <Check className="size-3" aria-hidden="true" />
+                    ) : (
+                      <Clock className="size-3" aria-hidden="true" />
+                    )}
+                    <span>{p.ready ? 'พร้อมแล้ว' : 'กำลังเตรียมตัว'}</span>
+                  </span>
+                </div>
+                {!p.connected && (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-danger">
+                    <WifiOff className="size-3" aria-hidden="true" />
+                    <span>หลุดการเชื่อมต่อ</span>
+                  </span>
+                )}
+              </div>
+            </div>
+          ))}
+
+          {Array.from({ length: 5 - room.players.length }, (_, i) => (
+            <div
+              key={`empty-${i}`}
+              className="flex min-h-44 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink/35 bg-paper-2/50 p-4 text-ink-2"
+            >
+              <Plus className="size-6 opacity-60" aria-hidden="true" />
+              <span className="text-xs font-semibold">ที่นั่งว่าง</span>
+            </div>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onReady(!self?.ready)}
+            className={cn(
+              'meow-btn inline-flex min-h-12 items-center gap-2 px-6 py-3 text-sm font-bold text-ink',
+              self?.ready ? 'bg-paper-3' : 'bg-coral'
+            )}
+          >
+            <Check className="size-4" aria-hidden="true" />
+            <span>{self?.ready ? 'ยังไม่พร้อม' : 'พร้อมแล้ว'}</span>
+          </button>
+
+          {me === room.host && (
+            <button
+              type="button"
+              disabled={busy || !canStart}
+              onClick={onStart}
+              className="meow-btn inline-flex min-h-12 items-center gap-2 bg-mint px-6 py-3 text-sm font-bold text-ink"
+            >
+              <Play className="size-4" aria-hidden="true" />
+              <span>เริ่มเกม</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onLeave}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold text-ink-2 hover:bg-paper-2 hover:text-ink"
+          >
+            <LogOut className="size-4" aria-hidden="true" />
+            <span>ออกจากห้อง</span>
+          </button>
+        </div>
+
+        {me === room.host && !canStart && (
+          <p className="mt-3 text-xs font-medium text-ink-2">
+            {connected.length < 2
+              ? 'ต้องมีผู้เล่นออนไลน์อย่างน้อย 2 คนจึงจะเริ่มเกมได้'
+              : 'รอผู้เล่นที่ออนไลน์ทุกคนกดพร้อมก่อนเริ่มเกม'}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}

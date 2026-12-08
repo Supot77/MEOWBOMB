@@ -100,7 +100,7 @@ export default function LandingScreen({
                   เปิดวงบนมือถือหรือคอม
                 </p>
                 <p className="text-xs text-ink-2">
-                  จั่ว ลุ้น Nope 8 วินาที ปลดชนวน
+                  จั่ว ลุ้น Nope 15 วินาที ปลดชนวน
                 </p>
               </div>
             </div>

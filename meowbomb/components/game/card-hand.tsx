@@ -36,6 +36,8 @@ type Props = {
   orderKey?: string;
   cardLabel?: (card: Card) => string;
   facedown?: boolean;
+  combo?: boolean;
+  onComboChange?: (combo: boolean) => void;
 };
 
 function readSavedOrder(orderKey?: string): string[] {
@@ -65,6 +67,8 @@ export default function CardHand({
   orderKey,
   cardLabel,
   facedown = false,
+  combo: controlledCombo,
+  onComboChange,
 }: Props) {
   const active = mine || favor;
   const [prevActive, setPrevActive] = useState(active);
@@ -72,7 +76,12 @@ export default function CardHand({
   const [center, setCenter] = useState(() =>
     Math.max(0, (sourceCards.length - 1) / 2)
   );
-  const [combo, setCombo] = useState(false);
+  const [internalCombo, setInternalCombo] = useState(false);
+  const combo = controlledCombo ?? internalCombo;
+  const setCombo = (next: boolean) => {
+    setInternalCombo(next);
+    onComboChange?.(next);
+  };
   const [width, setWidth] = useState(320);
   const [order, setOrder] = useState<string[]>(() => readSavedOrder(orderKey));
   const [draft, setDraft] = useState<string[]>([]);
@@ -83,7 +92,7 @@ export default function CardHand({
     setPrevActive(active);
     setOpen(active);
     setCenter(Math.max(0, (sourceCards.length - 1) / 2));
-    setCombo(false);
+    setInternalCombo(false);
   }
 
   const ids = sourceCards.map((c) => c.id);
@@ -193,8 +202,11 @@ export default function CardHand({
             )}
             aria-pressed={combo}
             onClick={() => {
-              setCombo(!combo);
-              onSelect([]);
+              const next = !combo;
+              setCombo(next);
+              if (!next && selected.length > 1) {
+                onSelect(selected.slice(0, 1));
+              }
             }}
           >
             <Layers className="size-4" aria-hidden="true" />

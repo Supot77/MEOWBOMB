@@ -1,22 +1,28 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { ArrowDown, Cat, Clock, Flame, Play, Trophy, X } from 'lucide-react';
-import { beginsMyTurn, newExplosions, type CueGame } from '../../lib/game-cues';
+import { ArrowDown, Bomb, Cat, Clock, Dices, Flame, Play, ShieldCheck, Trophy, X } from 'lucide-react';
+import { beginsMyTurn, newBombDefused, newExplosions, type CueGame } from '../../lib/game-cues';
 import { cn } from '../../lib/utils';
 
 export default function GameCues({
   game,
   me,
+  isOpeningTurn = false,
 }: {
   game: CueGame;
   me: string;
+  isOpeningTurn?: boolean;
 }) {
   const previous = useRef<CueGame | null>(null);
   const [turn, setTurn] = useState(false);
   const [turnTick, setTurnTick] = useState(0);
   const [explosion, setExplosion] = useState<{
     names: string;
+    mine: boolean;
+  } | null>(null);
+  const [defuseCue, setDefuseCue] = useState<{
+    name: string;
     mine: boolean;
   } | null>(null);
 
@@ -27,6 +33,13 @@ export default function GameCues({
       setExplosion({
         names: dead.map((p) => p.name).join(', '),
         mine: dead.some((p) => p.id === me),
+      });
+    }
+    const defused = newBombDefused(old, game);
+    if (defused) {
+      setDefuseCue({
+        name: defused.name,
+        mine: defused.id === me,
       });
     }
     if (beginsMyTurn(old, game, me)) {
@@ -50,6 +63,12 @@ export default function GameCues({
     const timer = setTimeout(() => setExplosion(null), 5200);
     return () => clearTimeout(timer);
   }, [explosion]);
+
+  useEffect(() => {
+    if (!defuseCue) return;
+    const timer = setTimeout(() => setDefuseCue(null), 2800);
+    return () => clearTimeout(timer);
+  }, [defuseCue]);
 
   const mine = game.currentPlayerId === me && game.phase !== 'finished';
   const currentPlayer = game.players.find(
@@ -79,9 +98,17 @@ export default function GameCues({
                 : `ตาของ ${currentPlayer?.name ?? ''}`}
           </b>
           {game.phase !== 'finished' && (
-            <small className="block text-xs text-ink-2 tabular-nums">
-              {mine ? 'คุณ' : 'ผู้เล่นคนนี้'}เหลือ {game.turnsOwed} เทิร์น
-              {game.phase !== 'turn' ? ' (กำลังทำแอคชั่น)' : ''}
+            <small className="flex flex-wrap items-center gap-1.5 text-xs text-ink-2 tabular-nums">
+              {isOpeningTurn && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-ink bg-paper-3 px-2 py-0.5 font-semibold text-ink">
+                  <Dices className="size-3" aria-hidden="true" />
+                  <span>สุ่มเริ่มคนแรก</span>
+                </span>
+              )}
+              <span>
+                {mine ? 'คุณ' : 'ผู้เล่นคนนี้'}เหลือ {game.turnsOwed} เทิร์น
+                {game.phase !== 'turn' ? ' (กำลังทำแอคชั่น)' : ''}
+              </span>
             </small>
           )}
         </div>
@@ -115,6 +142,30 @@ export default function GameCues({
             <span>ไปที่ไพ่ของฉัน</span>
             <ArrowDown className="size-4" aria-hidden="true" />
           </a>
+        </aside>
+      )}
+
+      {defuseCue && !explosion && (
+        <aside
+          className="light-boom"
+          role="status"
+          aria-live="polite"
+          aria-label="แจ้งเตือนจั่วเจอระเบิด"
+        >
+          <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-coral-soft text-ink">
+            <Bomb className="size-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1 text-left">
+            <b className="block text-sm font-bold text-ink">
+              {defuseCue.mine
+                ? 'คุณจั่วเจอเหมียวระเบิด'
+                : `${defuseCue.name} จั่วเจอเหมียวระเบิด`}
+            </b>
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-mint-deep">
+              <ShieldCheck className="size-3.5" aria-hidden="true" />
+              <span>ใช้ Defuse ปลดชนวนทัน</span>
+            </span>
+          </div>
         </aside>
       )}
 

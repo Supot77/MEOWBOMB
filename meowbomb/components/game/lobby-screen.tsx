@@ -52,7 +52,7 @@ export default function LobbyScreen({
           รอแมวให้ครบวง
         </h1>
         <p className="mt-2 text-sm text-ink-2 sm:text-base">
-          แชร์ลิงก์หรือรหัสห้องให้เพื่อน แล้วกดพร้อมเมื่ออยากเริ่มเล่น
+          แชร์ลิงก์หรือรหัสห้องให้เพื่อน แล้วกดพร้อมเมื่ออยากเริ่มเล่น (ระบบจะสุ่มผู้เล่นคนแรกให้อัตโนมัติ)
         </p>
 
         <div className="my-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4">

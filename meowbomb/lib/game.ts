@@ -3,9 +3,9 @@ export const NOPE_WINDOW_MS = 15000;
 export type CardType = typeof CARD_TYPES[number];
 export type Card = {id:string;type:CardType};
 export type Player = {id:string;name:string;avatar:string;alive:boolean};
-export type Input = {type:string;cardIds?:string[];cardId?:string;targetId?:string;requestedType?:CardType;position?:number;order?:number[]};
+export type Input = {type:string;cardIds?:string[];cardId?:string;targetId?:string;requestedType?:CardType;position?:number;order?:number[];allow?:boolean};
 export type Pending = {actorId:string;type:string;targetId?:string;requestedType?:CardType;deadline:number;nopes:number;passes:string[];attackTurns?:number};
-export type Game = {players:Player[];hands:Record<string,Card[]>;deck:Card[];discard:Card[];removed:Card[];currentPlayerId:string;turnsOwed:number;attacked:boolean;phase:'turn'|'response'|'favor'|'future'|'insert'|'finished'|'pair_shuffle'|'pair_pick'|'alter_future';pending:Pending|null;future:Card[];bomb:Card|null;winnerId:string|null;log:string[]};
+export type Game = {players:Player[];hands:Record<string,Card[]>;deck:Card[];discard:Card[];removed:Card[];currentPlayerId:string;turnsOwed:number;attacked:boolean;phase:'turn'|'response'|'favor'|'future'|'insert'|'finished'|'pair_shuffle'|'pair_pick'|'alter_future';pending:Pending|null;future:Card[];bomb:Card|null;winnerId:string|null;log:string[];deadPeekAllowed?:Record<string,boolean>};
 const counts = [4,6,4,4,4,4,5,5,4,4,4,4,4,3,3,3];
 function random(n:number){if(n<1)throw Error('ไม่มีตัวเลือก');const a=new Uint32Array(1);const limit=Math.floor(4294967296/n)*n;do{crypto.getRandomValues(a);}while(a[0]>=limit);return a[0]%n;}
 function shuffle<T>(a:T[]){for(let i=a.length-1;i>0;i--){const j=random(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;}
@@ -20,7 +20,7 @@ function take(g:Game,id:string,cardId:string|undefined){const i=g.hands[id].find
   const cards=CARD_TYPES.flatMap((type,i)=>Array.from({length:counts[i]},(_,j)=>({id:`${type}-${j}`,type})));const bombs=cards.filter(c=>c.type==='bomb');const defuses=cards.filter(c=>c.type==='defuse');const deck=cards.filter(c=>c.type!=='bomb'&&c.type!=='defuse');const hands:Record<string,Card[]>={};
   for(const p of players)hands[p.id]=[defuses.shift()!];deck.push(...defuses.splice(0,2));shuffle(deck);for(const p of players)hands[p.id].push(...deck.splice(0,7));deck.push(...bombs.splice(0,players.length-1));shuffle(deck);
   const starter=players[random(players.length)];
-  return {players:players.map(p=>({...p,alive:true})),hands,deck,discard:[],removed:[...bombs,...defuses],currentPlayerId:starter.id,turnsOwed:1,attacked:false,phase:'turn',pending:null,future:[],bomb:null,winnerId:null,log:[`เริ่มเกมแล้ว สุ่มได้ ${starter.name} เล่นคนแรก`]};
+  return {players:players.map(p=>({...p,alive:true})),hands,deck,discard:[],removed:[...bombs,...defuses],currentPlayerId:starter.id,turnsOwed:1,attacked:false,phase:'turn',pending:null,future:[],bomb:null,winnerId:null,log:[`เริ่มเกมแล้ว สุ่มได้ ${starter.name} เล่นคนแรก`],deadPeekAllowed:{}};
  }
 function drawCard(g:Game,id:string,bottom=false):Game{
   const c=bottom?g.deck.pop():g.deck.shift();if(!c)throw Error('กองจั่วว่าง');if(c.type!=='bomb'){g.hands[id].push(c);if(!bottom)log(g,`${playerName(g,id)} จั่วไพ่`);endTurn(g);return g;}
@@ -42,6 +42,7 @@ function resolve(g:Game){const p=g.pending!;const actor=playerName(g,p.actorId);
 export function settle(game:Game,now=Date.now()):Game{const g=structuredClone(game);if(g.phase==='response'&&g.pending&&g.pending.deadline<=now)resolve(g);return g;}
 export function command(game:Game,id:string,input:Input,now=Date.now()):Game{
  const g=settle(game,now);if(!alive(g,id)||g.phase==='finished')throw Error('ไม่สามารถเล่นได้');
+ if(input.type==='set_dead_peek'){g.deadPeekAllowed={...(g.deadPeekAllowed??{}),[id]:Boolean(input.allow)};log(g,`${playerName(g,id)} ${input.allow?'อนุญาต':'ปิดไม่'}ให้ผู้เล่นที่ออกแล้วดูไพ่`);return g;}
  if(g.phase==='response'){
   const p=g.pending!;if(input.type==='pass'){if(!p.passes.includes(id))p.passes.push(id);if(p.passes.length===g.players.filter(p=>p.alive).length)resolve(g);return g;}
   if(input.type==='nope'){const c=take(g,id,input.cardId);if(c.type!=='nope')throw Error('ต้องใช้ Nope');g.discard.push(c);p.nopes++;p.deadline=now+NOPE_WINDOW_MS;p.passes=[];log(g,`${playerName(g,id)} ใช้ Nope (ครั้งที่ ${p.nopes})`);return g;}throw Error('รอช่วงตอบโต้ Nope');
@@ -58,4 +59,10 @@ export function command(game:Game,id:string,input:Input,now=Date.now()):Game{
  if(!['pair','triple','attack','skip','favor','shuffle','future','alter_future','targeted_attack','draw_bottom'].includes(type))throw Error('ไพ่ใบนี้ใช้เดี่ยวไม่ได้');if(['pair','triple','favor','targeted_attack'].includes(type)&&(!input.targetId||input.targetId===id||!alive(g,input.targetId)))throw Error('เลือกผู้เล่นเป้าหมาย');if(type==='triple'&&!CARD_TYPES.includes(input.requestedType!))throw Error('เลือกชนิดไพ่ที่ขอ');
  g.discard.push(...selected);g.pending={actorId:id,type,targetId:['pair','triple','favor','targeted_attack'].includes(type)?input.targetId:undefined,requestedType:input.requestedType,deadline:now+NOPE_WINDOW_MS,nopes:0,passes:[],attackTurns:targetedCombo?4:2};g.phase='response';log(g,`${g.players.find(p=>p.id===id)!.name} เล่น ${type}${g.pending.targetId?' → เป้าหมาย: '+g.players.find(p=>p.id===g.pending!.targetId)!.name:''}`);return g;
 }
-export function view(g:Game,id:string){return {phase:g.phase,currentPlayerId:g.currentPlayerId,turnsOwed:g.turnsOwed,players:g.players.map(p=>({...p,handCount:g.hands[p.id].length})),hand:g.hands[id]??[],deckCount:g.deck.length,discard:g.discard,pending:g.pending,winnerId:g.winnerId,log:g.log,privatePrompt:g.phase==='pair_shuffle'&&g.pending?.targetId===id?{type:'pair_shuffle'}:g.phase==='pair_pick'&&g.pending?.actorId===id?{type:'pair_pick',count:g.hands[g.pending.targetId!].length}:g.currentPlayerId===id&&(g.phase==='future'||g.phase==='alter_future')?{type:g.phase,cards:g.future}:g.currentPlayerId===id&&g.phase==='insert'?{type:'insert',maxPosition:g.deck.length}:g.phase==='favor'&&g.pending?.targetId===id?{type:'favor',actorId:g.pending.actorId}:null};}
+export function view(g:Game,id:string){
+ const viewer=g.players.find(p=>p.id===id);
+ const spectateHands=viewer&&!viewer.alive
+  ? g.players.filter(p=>p.alive&&g.deadPeekAllowed?.[p.id]).map(p=>({playerId:p.id,name:p.name,avatar:p.avatar,cards:g.hands[p.id]??[]}))
+  : [];
+ return {phase:g.phase,currentPlayerId:g.currentPlayerId,turnsOwed:g.turnsOwed,players:g.players.map(p=>({...p,handCount:g.hands[p.id].length})),hand:g.hands[id]??[],deckCount:g.deck.length,discard:g.discard,pending:g.pending,winnerId:g.winnerId,log:g.log,deadPeekAllowed:Boolean(g.deadPeekAllowed?.[id]),spectateHands,privatePrompt:g.phase==='pair_shuffle'&&g.pending?.targetId===id?{type:'pair_shuffle'}:g.phase==='pair_pick'&&g.pending?.actorId===id?{type:'pair_pick',count:g.hands[g.pending.targetId!].length}:g.currentPlayerId===id&&(g.phase==='future'||g.phase==='alter_future')?{type:g.phase,cards:g.future}:g.currentPlayerId===id&&g.phase==='insert'?{type:'insert',maxPosition:g.deck.length}:g.phase==='favor'&&g.pending?.targetId===id?{type:'favor',actorId:g.pending.actorId}:null};
+}

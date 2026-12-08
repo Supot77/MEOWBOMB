@@ -8,6 +8,8 @@ import {
   ChevronRight,
   Crosshair,
   Crown,
+  Eye,
+  EyeOff,
   Flag,
   History,
   Layers,
@@ -739,70 +741,162 @@ export default function GameTable({
             </p>
           )}
 
-        {/* Player hand */}
-        <div
-          id="my-hand"
-          className="mt-4 flex flex-wrap items-baseline justify-between gap-2"
-        >
-          <h3 className="text-xl font-bold text-ink tabular-nums">
-            ไพ่ของคุณ{' '}
-            <small className="text-sm font-medium text-ink-2">
-              {g.hand.length} ใบ
-            </small>
-          </h3>
-          <span className="text-xs text-ink-2">เลือกไพ่เพื่อดูคำอธิบาย</span>
-        </div>
+        {/* Player hand (living) OR Spectate hands (eliminated) */}
+        {mePlayer?.alive ? (
+          <>
+            <div
+              id="my-hand"
+              className="mt-4 flex flex-wrap items-center justify-between gap-2"
+            >
+              <div className="flex flex-wrap items-baseline gap-2">
+                <h3 className="text-xl font-bold text-ink tabular-nums">
+                  ไพ่ของคุณ{' '}
+                  <small className="text-sm font-medium text-ink-2">
+                    {g.hand.length} ใบ
+                  </small>
+                </h3>
+                <span className="text-xs text-ink-2">เลือกไพ่เพื่อดูคำอธิบาย</span>
+              </div>
 
-        <CardHand
-          key={`${room.code}:${me}`}
-          orderKey={`meowbomb-hand-order:${room.code}:${me}`}
-          cardLabel={(c) => getCardMeta(c.type).thai}
-          arrivals={arrivals}
-          cards={g.hand}
-          mine={mine}
-          phase={g.phase}
-          favor={g.privatePrompt?.type === 'favor'}
-          combo={combo}
-          onComboChange={setCombo}
-          shuffleTick={shuffleTick}
-          selected={selected}
-          onSelect={onSelect}
-          busy={busy}
-          onConfirm={(card) => {
-            if (g.phase === 'response' && card.type === 'nope') {
-              onAction({ type: 'nope', cardId: card.id });
-              return;
-            }
-            if (g.privatePrompt?.type === 'favor') {
-              onAction({ type: 'give', cardId: card.id });
-              return;
-            }
-            if (!mine || g.phase !== 'turn') {
-              onError('ยังไม่ถึงตา ใช้ได้เฉพาะ Nope ในช่วงตอบโต้');
-              return;
-            }
-            if (
-              ['bomb', 'defuse', 'nope'].includes(card.type) ||
-              card.type.startsWith('cat')
-            ) {
-              onError('ใบนี้ใช้เดี่ยวไม่ได้ กด “เลือกเพิ่มเป็นคอมโบ” เพื่อเลือก 2 หรือ 3 ใบ');
-              return;
-            }
-            if (
-              ['favor', 'targeted_attack'].includes(card.type) &&
-              !effectiveTarget
-            ) {
-              onError('เลือกเพื่อนเป้าหมายด้านล่าง แล้วแตะการ์ดซ้ำเพื่อเล่น');
-              return;
-            }
-            onAction({
-              type: 'play',
-              cardIds: [card.id],
-              targetId: effectiveTarget || undefined,
-            });
-          }}
-          render={(card) => <CardFace card={card} />}
-        />
+              {g.phase !== 'finished' && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-pressed={Boolean(g.deadPeekAllowed)}
+                  onClick={() =>
+                    onAction({
+                      type: 'set_dead_peek',
+                      allow: !g.deadPeekAllowed,
+                    })
+                  }
+                  className={cn(
+                    'meow-btn inline-flex min-h-10 items-center gap-2 px-3.5 py-1.5 text-xs font-bold text-ink',
+                    g.deadPeekAllowed ? 'bg-mint' : 'bg-paper-3'
+                  )}
+                >
+                  {g.deadPeekAllowed ? (
+                    <Eye className="size-4 text-mint-deep" aria-hidden="true" />
+                  ) : (
+                    <EyeOff className="size-4 text-ink-2" aria-hidden="true" />
+                  )}
+                  <span>
+                    {g.deadPeekAllowed
+                      ? 'คนตายดูไพ่ฉันได้: เปิด'
+                      : 'คนตายดูไพ่ฉันได้: ปิด'}
+                  </span>
+                </button>
+              )}
+            </div>
+
+            <CardHand
+              key={`${room.code}:${me}`}
+              orderKey={`meowbomb-hand-order:${room.code}:${me}`}
+              cardLabel={(c) => getCardMeta(c.type).thai}
+              arrivals={arrivals}
+              cards={g.hand}
+              mine={mine}
+              phase={g.phase}
+              favor={g.privatePrompt?.type === 'favor'}
+              combo={combo}
+              onComboChange={setCombo}
+              shuffleTick={shuffleTick}
+              selected={selected}
+              onSelect={onSelect}
+              busy={busy}
+              onConfirm={(card) => {
+                if (g.phase === 'response' && card.type === 'nope') {
+                  onAction({ type: 'nope', cardId: card.id });
+                  return;
+                }
+                if (g.privatePrompt?.type === 'favor') {
+                  onAction({ type: 'give', cardId: card.id });
+                  return;
+                }
+                if (!mine || g.phase !== 'turn') {
+                  onError('ยังไม่ถึงตา ใช้ได้เฉพาะ Nope ในช่วงตอบโต้');
+                  return;
+                }
+                if (
+                  ['bomb', 'defuse', 'nope'].includes(card.type) ||
+                  card.type.startsWith('cat')
+                ) {
+                  onError('ใบนี้ใช้เดี่ยวไม่ได้ กด “เลือกเพิ่มเป็นคอมโบ” เพื่อเลือก 2 หรือ 3 ใบ');
+                  return;
+                }
+                if (
+                  ['favor', 'targeted_attack'].includes(card.type) &&
+                  !effectiveTarget
+                ) {
+                  onError('เลือกเพื่อนเป้าหมายด้านล่าง แล้วแตะการ์ดซ้ำเพื่อเล่น');
+                  return;
+                }
+                onAction({
+                  type: 'play',
+                  cardIds: [card.id],
+                  targetId: effectiveTarget || undefined,
+                });
+              }}
+              render={(card) => <CardFace card={card} />}
+            />
+          </>
+        ) : (
+          <section
+            id="my-hand"
+            aria-label="โหมดผู้ชมสำหรับผู้เล่นที่ออกแล้ว"
+            className="my-5 space-y-4 rounded-2xl border-2 border-ink bg-paper-2 p-4 sm:p-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-2">
+                <Eye className="size-5 text-ink" aria-hidden="true" />
+                <h3 className="text-lg font-bold text-ink">
+                  โหมดผู้ชม (ดูไพ่เพื่อนที่อนุญาต)
+                </h3>
+              </div>
+              <span className="text-xs font-medium text-ink-2 tabular-nums">
+                เปิดให้ดู {g.spectateHands?.length ?? 0} คน
+              </span>
+            </div>
+
+            {!g.spectateHands || g.spectateHands.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-ink/35 bg-paper-3 px-4 py-6 text-center text-sm text-ink-2">
+                ยังไม่มีผู้เล่นที่ยังมีชีวิตเปิดให้คนตายดูไพ่
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {g.spectateHands.map((entry) => (
+                  <div
+                    key={entry.playerId}
+                    className="rounded-2xl border-2 border-ink bg-paper-3 p-4"
+                  >
+                    <div className="mb-3 flex items-center gap-2.5">
+                      <PlayerAvatar avatar={entry.avatar} size="sm" />
+                      <b className="text-sm font-bold text-ink">{entry.name}</b>
+                      <span className="rounded-full border border-ink/25 bg-paper-2 px-2 py-0.5 text-xs font-semibold text-ink-2 tabular-nums">
+                        {entry.cards.length} ใบ
+                      </span>
+                    </div>
+                    <div className="flex gap-2.5 overflow-x-auto pb-2">
+                      {entry.cards.map((card) => {
+                        const meta = getCardMeta(card.type);
+                        return (
+                          <div
+                            key={card.id}
+                            className={cn(
+                              'play-card w-32 shrink-0 p-2.5',
+                              meta.tone !== 'neutral' && `tone-${meta.tone}`
+                            )}
+                          >
+                            <CardFace card={card} compact />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Selected cards / combo action bar */}
         {chosen.length > 0 && (

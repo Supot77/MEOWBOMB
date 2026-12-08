@@ -34,6 +34,13 @@ export type PrivatePrompt =
   | { type: "insert"; maxPosition: number }
   | { type: "favor"; actorId: string };
 
+export type SpectatedHand = {
+  playerId: string;
+  name: string;
+  avatar: string;
+  cards: Card[];
+};
+
 export type GameView = {
   phase:
     | "turn"
@@ -54,6 +61,8 @@ export type GameView = {
   pending: PendingAction | null;
   winnerId: string | null;
   log: string[];
+  deadPeekAllowed?: boolean;
+  spectateHands?: SpectatedHand[];
   privatePrompt: PrivatePrompt | null;
 };
 
@@ -80,6 +89,7 @@ export type GameActionInput =
   | { type: "close_future" }
   | { type: "insert"; position: number }
   | { type: "give"; cardId: string }
+  | { type: "set_dead_peek"; allow: boolean }
   | {
       type: "play";
       cardIds: string[];

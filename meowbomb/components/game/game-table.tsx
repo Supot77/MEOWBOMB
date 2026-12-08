@@ -319,6 +319,48 @@ export default function GameTable({
 
   const livingTargets = g.players.filter((p) => p.id !== me && p.alive);
   const validTarget = livingTargets.some((p) => p.id === target) ? target : '';
+  const effectiveTarget =
+    validTarget || (livingTargets.length === 1 ? livingTargets[0].id : '');
+
+  const [combo, setCombo] = useState(false);
+  const activeTurn = mine && g.phase === 'turn';
+  const [prevActiveTurn, setPrevActiveTurn] = useState(activeTurn);
+  if (prevActiveTurn !== activeTurn) {
+    setPrevActiveTurn(activeTurn);
+    if (combo) setCombo(false);
+  }
+
+  const singleCard = chosen.length === 1 ? chosen[0] : null;
+  const singleBlocked =
+    singleCard !== null &&
+    (['bomb', 'defuse', 'nope'].includes(singleCard.type) ||
+      singleCard.type.startsWith('cat'));
+  const hasComboPartner =
+    singleCard !== null &&
+    g.hand.some(
+      (c) =>
+        c.id !== singleCard.id &&
+        (c.type === singleCard.type ||
+          (singleCard.type === 'attack' && c.type === 'targeted_attack') ||
+          (singleCard.type === 'targeted_attack' && c.type === 'attack'))
+    );
+  const isTargetedCombo =
+    chosen.length === 2 &&
+    chosen.some((c) => c.type === 'attack') &&
+    chosen.some((c) => c.type === 'targeted_attack');
+  const isSameCombo =
+    chosen.length >= 2 &&
+    chosen.length <= 3 &&
+    chosen.every((c) => c.type === chosen[0].type);
+  const invalidCombo = chosen.length > 1 && !isTargetedCombo && !isSameCombo;
+  const canPlaySelection =
+    !busy &&
+    mine &&
+    g.phase === 'turn' &&
+    chosen.length > 0 &&
+    !singleBlocked &&
+    !invalidCombo &&
+    (!needsTarget || Boolean(effectiveTarget));
 
   const lastDiscard = g.discard.at(-1);
   const winner = g.players.find((p) => p.id === g.winnerId);
@@ -639,6 +681,8 @@ export default function GameTable({
           mine={mine}
           phase={g.phase}
           favor={g.privatePrompt?.type === 'favor'}
+          combo={combo}
+          onComboChange={setCombo}
           selected={selected}
           onSelect={onSelect}
           busy={busy}
@@ -659,12 +703,12 @@ export default function GameTable({
               ['bomb', 'defuse', 'nope'].includes(card.type) ||
               card.type.startsWith('cat')
             ) {
-              onError('ใบนี้ใช้เดี่ยวไม่ได้ เลือกคอมโบสำหรับไพ่ชื่อเดียวกัน');
+              onError('ใบนี้ใช้เดี่ยวไม่ได้ กด “เลือกเพิ่มเป็นคอมโบ” เพื่อเลือก 2 หรือ 3 ใบ');
               return;
             }
             if (
               ['favor', 'targeted_attack'].includes(card.type) &&
-              !validTarget
+              !effectiveTarget
             ) {
               onError('เลือกเพื่อนเป้าหมายด้านล่าง แล้วแตะการ์ดซ้ำเพื่อเล่น');
               return;
@@ -672,7 +716,7 @@ export default function GameTable({
             onAction({
               type: 'play',
               cardIds: [card.id],
-              targetId: validTarget || undefined,
+              targetId: effectiveTarget || undefined,
             });
           }}
           render={(card) => <CardFace card={card} />}
@@ -690,15 +734,39 @@ export default function GameTable({
               </span>
             </div>
 
+            {singleCard && hasComboPartner && !combo && mine && g.phase === 'turn' && (
+              <button
+                type="button"
+                onClick={() => setCombo(true)}
+                className="meow-btn min-h-11 bg-amber px-4 py-2 text-xs font-bold text-ink"
+              >
+                เลือกเพิ่มเป็นคอมโบ
+              </button>
+            )}
+
+            {singleBlocked && (
+              <span className="text-xs font-semibold text-ink-2">
+                {hasComboPartner
+                  ? 'ใบนี้ใช้เดี่ยวไม่ได้ แตะไพ่ชื่อเดียวกันเพิ่มเป็น 2 ถึง 3 ใบ'
+                  : 'ใบนี้ใช้เดี่ยวไม่ได้'}
+              </span>
+            )}
+
+            {invalidCombo && (
+              <span className="text-xs font-semibold text-danger">
+                คอมโบต้องใช้ไพ่ชื่อเดียวกัน 2 ถึง 3 ใบ (หรือ Attack คู่ Targeted Attack)
+              </span>
+            )}
+
             {needsTarget && (
-              <Select value={validTarget} onValueChange={onTargetChange}>
+              <Select value={effectiveTarget} onValueChange={onTargetChange}>
                 <SelectTrigger
                   aria-label="เลือกเป้าหมาย"
                   className="min-h-11 min-w-44 border-2 border-ink bg-paper text-sm font-semibold text-ink"
                 >
                   <SelectValue placeholder="เลือกเพื่อนเป้าหมาย" />
                 </SelectTrigger>
-                <SelectContent className="border-2 border-ink bg-paper-3 text-ink">
+                <SelectContent className="z-[80] border-2 border-ink bg-paper-3 text-ink">
                   {livingTargets.map((p) => (
                     <SelectItem key={p.id} value={p.id}>
                       {p.name}
@@ -719,7 +787,7 @@ export default function GameTable({
                 >
                   <SelectValue placeholder="เลือกชนิดไพ่ที่ขอ" />
                 </SelectTrigger>
-                <SelectContent className="border-2 border-ink bg-paper-3 text-ink">
+                <SelectContent className="z-[80] border-2 border-ink bg-paper-3 text-ink">
                   {CARD_TYPES.map((t) => (
                     <SelectItem key={t} value={t}>
                       {getCardMeta(t).thai}
@@ -732,14 +800,12 @@ export default function GameTable({
             <div className="ml-auto flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                disabled={
-                  busy || !mine || g.phase !== 'turn' || (needsTarget && !validTarget)
-                }
+                disabled={!canPlaySelection}
                 onClick={() =>
                   onAction({
                     type: 'play',
                     cardIds: selected,
-                    targetId: validTarget || undefined,
+                    targetId: effectiveTarget || undefined,
                     requestedType: request,
                   })
                 }
@@ -749,7 +815,10 @@ export default function GameTable({
               </button>
               <button
                 type="button"
-                onClick={() => onSelect([])}
+                onClick={() => {
+                  setCombo(false);
+                  onSelect([]);
+                }}
                 className="inline-flex min-h-11 items-center gap-1 rounded-xl px-3 py-2 text-sm font-semibold text-ink-2 hover:bg-paper-2 hover:text-ink"
               >
                 <X className="size-4" aria-hidden="true" />

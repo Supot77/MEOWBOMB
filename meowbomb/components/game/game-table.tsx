@@ -380,7 +380,13 @@ export default function GameTable({
       />
 
       <div className="pt-5">
-        <GameCues game={g} me={me} />
+        <GameCues
+          game={g}
+          me={me}
+          isOpeningTurn={
+            g.phase === 'turn' && g.log.length === 1 && g.discard.length === 0
+          }
+        />
 
         {/* Opponents & seats strip */}
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">

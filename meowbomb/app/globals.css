@@ -584,6 +584,40 @@
   animation: turn-arrive 360ms var(--ease-out);
 }
 
+.light-boom {
+  position: fixed;
+  top: var(--space-md);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 190;
+  width: min(380px, 92vw);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  border: 2px solid var(--color-ink);
+  border-radius: var(--radius-card);
+  background-color: var(--color-amber-soft);
+  padding: var(--space-sm) var(--space-md);
+  box-shadow: var(--shadow-card);
+  animation: light-boom-pop 380ms var(--ease-out);
+}
+
+@keyframes light-boom-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -12px) scale(0.94);
+  }
+  55% {
+    opacity: 1;
+    transform: translate(-50%, 2px) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
 .explosion-scene {
   position: fixed;
   inset: 0;

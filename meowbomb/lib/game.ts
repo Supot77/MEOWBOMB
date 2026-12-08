@@ -13,12 +13,13 @@ function alive(g:Game,id:string){return g.players.some(p=>p.id===id&&p.alive);}
 function next(g:Game){const i=g.players.findIndex(p=>p.id===g.currentPlayerId);for(let n=1;n<=g.players.length;n++){const p=g.players[(i+n)%g.players.length];if(p.alive){g.currentPlayerId=p.id;return;}}}
 function endTurn(g:Game){g.turnsOwed--;g.phase='turn';if(g.turnsOwed<=0){next(g);g.turnsOwed=1;g.attacked=false;}}
 function take(g:Game,id:string,cardId:string|undefined){const i=g.hands[id].findIndex(c=>c.id===cardId);if(i<0)throw Error('ไม่มีไพ่ใบนี้');return g.hands[id].splice(i,1)[0];}
-export function createGame(players:{id:string;name:string;avatar:string}[],_now=Date.now()):Game{
- if(players.length<2||players.length>5||new Set(players.map(p=>p.id)).size!==players.length)throw Error('ต้องมีผู้เล่น 2–5 คน');
- const cards=CARD_TYPES.flatMap((type,i)=>Array.from({length:counts[i]},(_,j)=>({id:`${type}-${j}`,type})));const bombs=cards.filter(c=>c.type==='bomb');const defuses=cards.filter(c=>c.type==='defuse');const deck=cards.filter(c=>c.type!=='bomb'&&c.type!=='defuse');const hands:Record<string,Card[]>={};
- for(const p of players)hands[p.id]=[defuses.shift()!];deck.push(...defuses.splice(0,2));shuffle(deck);for(const p of players)hands[p.id].push(...deck.splice(0,7));deck.push(...bombs.splice(0,players.length-1));shuffle(deck);
- return {players:players.map(p=>({...p,alive:true})),hands,deck,discard:[],removed:[...bombs,...defuses],currentPlayerId:players[random(players.length)].id,turnsOwed:1,attacked:false,phase:'turn',pending:null,future:[],bomb:null,winnerId:null,log:['เริ่มเกมแล้ว']};
-}
+ export function createGame(players:{id:string;name:string;avatar:string}[],_now=Date.now()):Game{
+  if(players.length<2||players.length>5||new Set(players.map(p=>p.id)).size!==players.length)throw Error('ต้องมีผู้เล่น 2–5 คน');
+  const cards=CARD_TYPES.flatMap((type,i)=>Array.from({length:counts[i]},(_,j)=>({id:`${type}-${j}`,type})));const bombs=cards.filter(c=>c.type==='bomb');const defuses=cards.filter(c=>c.type==='defuse');const deck=cards.filter(c=>c.type!=='bomb'&&c.type!=='defuse');const hands:Record<string,Card[]>={};
+  for(const p of players)hands[p.id]=[defuses.shift()!];deck.push(...defuses.splice(0,2));shuffle(deck);for(const p of players)hands[p.id].push(...deck.splice(0,7));deck.push(...bombs.splice(0,players.length-1));shuffle(deck);
+  const starter=players[random(players.length)];
+  return {players:players.map(p=>({...p,alive:true})),hands,deck,discard:[],removed:[...bombs,...defuses],currentPlayerId:starter.id,turnsOwed:1,attacked:false,phase:'turn',pending:null,future:[],bomb:null,winnerId:null,log:[`เริ่มเกมแล้ว สุ่มได้ ${starter.name} เล่นคนแรก`]};
+ }
 function drawCard(g:Game,id:string,bottom=false):Game{
   const c=bottom?g.deck.pop():g.deck.shift();if(!c)throw Error('กองจั่วว่าง');if(c.type!=='bomb'){g.hands[id].push(c);endTurn(g);return g;}
   log(g,`${g.players.find(p=>p.id===id)!.name} จั่วระเบิด`);const d=g.hands[id].find(c=>c.type==='defuse');if(d){g.discard.push(take(g,id,d.id));g.bomb=c;g.phase='insert';return g;}

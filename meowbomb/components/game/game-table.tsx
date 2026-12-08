@@ -18,7 +18,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { CARD_TYPES, type Card, type CardType } from '../../lib/game';
+import { CARD_TYPES, NOPE_WINDOW_MS, type Card, type CardType } from '../../lib/game';
 import { getCardMeta } from '../../lib/card-catalog';
 import { cn } from '../../lib/utils';
 import {
@@ -68,7 +68,7 @@ function ResponseBar({
   busy: boolean;
   onAction: (input: GameActionInput) => void;
 }) {
-  const [now, setNow] = useState(() => pending.deadline - 8000);
+  const [now, setNow] = useState(() => pending.deadline - NOPE_WINDOW_MS);
 
   useEffect(() => {
     const sync = () => setNow(Date.now());
@@ -81,7 +81,7 @@ function ResponseBar({
   }, [pending.deadline]);
 
   const remainingMs = Math.max(0, pending.deadline - now);
-  const fraction = Math.max(0, Math.min(1, remainingMs / 8000));
+  const fraction = Math.max(0, Math.min(1, remainingMs / NOPE_WINDOW_MS));
   const secondsLeft = Math.max(0, Math.ceil(remainingMs / 1000));
   const cancelled = pending.nopes % 2 === 1;
   const passed = pending.passes.includes(me);
@@ -114,7 +114,7 @@ function ResponseBar({
             className="h-2.5 w-full overflow-hidden rounded-full border border-ink bg-paper"
             role="progressbar"
             aria-valuemin={0}
-            aria-valuemax={8}
+            aria-valuemax={NOPE_WINDOW_MS / 1000}
             aria-valuenow={secondsLeft}
             aria-label="เวลาที่เหลือสำหรับ Nope"
           >

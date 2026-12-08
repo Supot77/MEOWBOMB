@@ -10,6 +10,7 @@ const counts = [4,6,4,4,4,4,5,5,4,4,4,4,4,3,3,3];
 function random(n:number){if(n<1)throw Error('ไม่มีตัวเลือก');const a=new Uint32Array(1);const limit=Math.floor(4294967296/n)*n;do{crypto.getRandomValues(a);}while(a[0]>=limit);return a[0]%n;}
 function shuffle<T>(a:T[]){for(let i=a.length-1;i>0;i--){const j=random(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;}
 function log(g:Game,s:string){g.log=[...g.log,s].slice(-40);}
+function playerName(g:Game,id:string){return g.players.find(p=>p.id===id)?.name??id;}
 function alive(g:Game,id:string){return g.players.some(p=>p.id===id&&p.alive);}
 function next(g:Game){const i=g.players.findIndex(p=>p.id===g.currentPlayerId);for(let n=1;n<=g.players.length;n++){const p=g.players[(i+n)%g.players.length];if(p.alive){g.currentPlayerId=p.id;return;}}}
 function endTurn(g:Game){g.turnsOwed--;g.phase='turn';if(g.turnsOwed<=0){next(g);g.turnsOwed=1;g.attacked=false;}}
@@ -22,11 +23,11 @@ function take(g:Game,id:string,cardId:string|undefined){const i=g.hands[id].find
   return {players:players.map(p=>({...p,alive:true})),hands,deck,discard:[],removed:[...bombs,...defuses],currentPlayerId:starter.id,turnsOwed:1,attacked:false,phase:'turn',pending:null,future:[],bomb:null,winnerId:null,log:[`เริ่มเกมแล้ว สุ่มได้ ${starter.name} เล่นคนแรก`]};
  }
 function drawCard(g:Game,id:string,bottom=false):Game{
-  const c=bottom?g.deck.pop():g.deck.shift();if(!c)throw Error('กองจั่วว่าง');if(c.type!=='bomb'){g.hands[id].push(c);endTurn(g);return g;}
-  log(g,`${g.players.find(p=>p.id===id)!.name} จั่วระเบิด`);const d=g.hands[id].find(c=>c.type==='defuse');if(d){g.discard.push(take(g,id,d.id));g.bomb=c;g.phase='insert';return g;}
-  g.discard.push(c);g.removed.push(...g.hands[id]);g.hands[id]=[];g.players.find(p=>p.id===id)!.alive=false;const survivors=g.players.filter(p=>p.alive);if(survivors.length===1){g.phase='finished';g.winnerId=survivors[0].id;}else{next(g);g.turnsOwed=1;g.attacked=false;}return g;
+  const c=bottom?g.deck.pop():g.deck.shift();if(!c)throw Error('กองจั่วว่าง');if(c.type!=='bomb'){g.hands[id].push(c);if(!bottom)log(g,`${playerName(g,id)} จั่วไพ่`);endTurn(g);return g;}
+  log(g,`${playerName(g,id)} จั่วระเบิด`);const d=g.hands[id].find(c=>c.type==='defuse');if(d){g.discard.push(take(g,id,d.id));g.bomb=c;g.phase='insert';return g;}
+  log(g,`${playerName(g,id)} ระเบิดออกจากเกม`);g.discard.push(c);g.removed.push(...g.hands[id]);g.hands[id]=[];g.players.find(p=>p.id===id)!.alive=false;const survivors=g.players.filter(p=>p.alive);if(survivors.length===1){g.phase='finished';g.winnerId=survivors[0].id;}else{next(g);g.turnsOwed=1;g.attacked=false;}return g;
 }
-function resolve(g:Game){const p=g.pending!;g.phase='turn';g.pending=null;if(p.nopes%2){log(g,'แอคชั่นถูก Nope ยกเลิก');return;}log(g,`แอคชั่น ${p.type} สำเร็จ`);
+function resolve(g:Game){const p=g.pending!;const actor=playerName(g,p.actorId);g.phase='turn';g.pending=null;if(p.nopes%2){log(g,`${actor}: แอคชั่น ${p.type} ถูก Nope ยกเลิก`);return;}log(g,`${actor} ใช้ ${p.type} สำเร็จ`);
  if(p.type==='draw_bottom')drawCard(g,p.actorId,true);
  if(p.type==='skip')endTurn(g);
  if(p.type==='attack'){const debt=g.attacked?g.turnsOwed:0;next(g);g.turnsOwed=debt+2;g.attacked=true;}
@@ -35,23 +36,23 @@ function resolve(g:Game){const p=g.pending!;g.phase='turn';g.pending=null;if(p.n
  if(p.type==='shuffle')shuffle(g.deck);
  if(p.type==='future'){g.future=g.deck.slice(0,3);g.phase='future';}
  if(p.type==='favor'&&g.hands[p.targetId!].length){g.pending=p;g.phase='favor';}
- if(p.type==='pair'){if(g.hands[p.targetId!].length){shuffle(g.hands[p.targetId!]);g.pending=p;g.phase='pair_shuffle';}else log(g,'เป้าหมายไม่มีไพ่ คอมโบจบลง');}
- if(p.type==='triple'){const h=g.hands[p.targetId!];const i=h.findIndex(c=>c.type===p.requestedType);if(i>=0){g.hands[p.actorId].push(h.splice(i,1)[0]);log(g,'ขอไพ่สำเร็จ');}else log(g,'เป้าหมายไม่มีไพ่ที่ขอ เสียคอมโบ');}
+ if(p.type==='pair'){if(g.hands[p.targetId!].length){shuffle(g.hands[p.targetId!]);g.pending=p;g.phase='pair_shuffle';}else log(g,`${actor}: ${playerName(g,p.targetId!)} ไม่มีไพ่ คอมโบจบลง`);}
+ if(p.type==='triple'){const h=g.hands[p.targetId!];const i=h.findIndex(c=>c.type===p.requestedType);if(i>=0){g.hands[p.actorId].push(h.splice(i,1)[0]);log(g,`${actor} ขอไพ่จาก ${playerName(g,p.targetId!)} สำเร็จ`);}else log(g,`${actor} ขอไพ่ไม่สำเร็จ (${playerName(g,p.targetId!)} ไม่มีไพ่ที่ขอ)`);}
 }
 export function settle(game:Game,now=Date.now()):Game{const g=structuredClone(game);if(g.phase==='response'&&g.pending&&g.pending.deadline<=now)resolve(g);return g;}
 export function command(game:Game,id:string,input:Input,now=Date.now()):Game{
  const g=settle(game,now);if(!alive(g,id)||g.phase==='finished')throw Error('ไม่สามารถเล่นได้');
  if(g.phase==='response'){
   const p=g.pending!;if(input.type==='pass'){if(!p.passes.includes(id))p.passes.push(id);if(p.passes.length===g.players.filter(p=>p.alive).length)resolve(g);return g;}
-  if(input.type==='nope'){const c=take(g,id,input.cardId);if(c.type!=='nope')throw Error('ต้องใช้ Nope');g.discard.push(c);p.nopes++;p.deadline=now+NOPE_WINDOW_MS;p.passes=[];log(g,'มีผู้เล่นใช้ Nope');return g;}throw Error('รอช่วงตอบโต้ Nope');
+  if(input.type==='nope'){const c=take(g,id,input.cardId);if(c.type!=='nope')throw Error('ต้องใช้ Nope');g.discard.push(c);p.nopes++;p.deadline=now+NOPE_WINDOW_MS;p.passes=[];log(g,`${playerName(g,id)} ใช้ Nope (ครั้งที่ ${p.nopes})`);return g;}throw Error('รอช่วงตอบโต้ Nope');
  }
  if(g.phase==='pair_shuffle'){const p=g.pending!;if(id!==p.targetId)throw Error('รอเป้าหมายจัดไพ่');if(input.type==='pair_shuffle'){shuffle(g.hands[id]);return g;}if(input.type==='pair_ready'){g.phase='pair_pick';return g;}throw Error('เลือกสับไพ่หรือพร้อมให้เลือก');}
- if(g.phase==='pair_pick'){const p=g.pending!;if(id!==p.actorId||input.type!=='pair_pick')throw Error('รอคนลง Pair เลือกไพ่');const h=g.hands[p.targetId!];if(!Number.isInteger(input.position)||input.position!<0||input.position!>=h.length)throw Error('เลือกตำแหน่งไพ่ที่ถูกต้อง');g.hands[id].push(h.splice(input.position!,1)[0]);g.pending=null;g.phase='turn';log(g,'เลือกไพ่คว่ำสำเร็จ');return g;}
- if(g.phase==='favor'){if(id!==g.pending!.targetId||input.type!=='give')throw Error('รอผู้เล่นให้ไพ่');g.hands[g.pending!.actorId].push(take(g,id,input.cardId));g.pending=null;g.phase='turn';return g;}
+ if(g.phase==='pair_pick'){const p=g.pending!;if(id!==p.actorId||input.type!=='pair_pick')throw Error('รอคนลง Pair เลือกไพ่');const h=g.hands[p.targetId!];if(!Number.isInteger(input.position)||input.position!<0||input.position!>=h.length)throw Error('เลือกตำแหน่งไพ่ที่ถูกต้อง');g.hands[id].push(h.splice(input.position!,1)[0]);g.pending=null;g.phase='turn';log(g,`${playerName(g,id)} เลือกไพ่คว่ำจาก ${playerName(g,p.targetId!)} สำเร็จ`);return g;}
+ if(g.phase==='favor'){if(id!==g.pending!.targetId||input.type!=='give')throw Error('รอผู้เล่นให้ไพ่');const actorId=g.pending!.actorId;g.hands[actorId].push(take(g,id,input.cardId));g.pending=null;g.phase='turn';log(g,`${playerName(g,id)} ส่งไพ่ให้ ${playerName(g,actorId)} แล้ว`);return g;}
  if(id!==g.currentPlayerId)throw Error('ยังไม่ถึงตาคุณ');
  if(g.phase==='alter_future'){const order=input.order;if(input.type!=='confirm_future_order'||!Array.isArray(order)||order.length!==g.future.length||new Set(order).size!==order.length||order.some(i=>!Number.isInteger(i)||i<0||i>=g.future.length))throw Error('ยืนยันลำดับไพ่ให้ครบและไม่ซ้ำ');g.deck.splice(0,g.future.length,...order.map(i=>g.future[i]));g.future=[];g.phase='turn';return g;}
  if(g.phase==='future'){if(input.type!=='close_future')throw Error('ปิดผลดูก่อน');g.future=[];g.phase='turn';return g;}
- if(g.phase==='insert'){if(input.type!=='insert'||!Number.isInteger(input.position)||input.position!<0||input.position!>g.deck.length)throw Error('ตำแหน่งไม่ถูกต้อง');g.deck.splice(input.position!,0,g.bomb!);g.bomb=null;endTurn(g);return g;}
+ if(g.phase==='insert'){if(input.type!=='insert'||!Number.isInteger(input.position)||input.position!<0||input.position!>g.deck.length)throw Error('ตำแหน่งไม่ถูกต้อง');g.deck.splice(input.position!,0,g.bomb!);g.bomb=null;log(g,`${playerName(g,id)} ปลดชนวนและใส่ระเบิดคืนกองแล้ว`);endTurn(g);return g;}
  if(input.type==='draw')return drawCard(g,id);
  if(input.type!=='play')throw Error('คำสั่งไม่ถูกต้อง');const ids=input.cardIds;if(!Array.isArray(ids)||ids.length<1||ids.length>3||new Set(ids).size!==ids.length)throw Error('เลือกไพ่ 1–3 ใบ');const selected=ids.map(cid=>take(g,id,cid));const targetedCombo=selected.length===2&&selected.some(c=>c.type==='attack')&&selected.some(c=>c.type==='targeted_attack');if(!targetedCombo&&selected.some(c=>c.type!==selected[0].type))throw Error('คอมโบต้องชื่อเดียวกัน');const type=targetedCombo?'targeted_attack':selected.length===2?'pair':selected.length===3?'triple':selected[0].type;
  if(!['pair','triple','attack','skip','favor','shuffle','future','alter_future','targeted_attack','draw_bottom'].includes(type))throw Error('ไพ่ใบนี้ใช้เดี่ยวไม่ได้');if(['pair','triple','favor','targeted_attack'].includes(type)&&(!input.targetId||input.targetId===id||!alive(g,input.targetId)))throw Error('เลือกผู้เล่นเป้าหมาย');if(type==='triple'&&!CARD_TYPES.includes(input.requestedType!))throw Error('เลือกชนิดไพ่ที่ขอ');

@@ -42,7 +42,10 @@ export default function Page() {
   }
 
   const latest = useRef({ s, token, code });
-  const lock = useRef(false);
+  const actionLock = useRef(false);
+  const pollLock = useRef(false);
+  const pollAbort = useRef<AbortController | null>(null);
+  const stateEpoch = useRef(0);
 
   useEffect(() => {
     latest.current = { s, token, code };
@@ -54,28 +57,66 @@ export default function Page() {
       extra: Record<string, unknown> = {},
       silent = false
     ) => {
-      if (lock.current) return;
-      lock.current = true;
+      const isPoll = op === 'state' && silent;
+      if (isPoll) {
+        if (pollLock.current || actionLock.current) return;
+        pollLock.current = true;
+      } else {
+        if (actionLock.current) return;
+        actionLock.current = true;
+        pollAbort.current?.abort();
+        pollAbort.current = null;
+        stateEpoch.current++;
+      }
       if (!silent) setBusy(true);
+
+      const epochAtStart = stateEpoch.current;
+      const controller = isPoll ? new AbortController() : null;
+      if (controller) pollAbort.current = controller;
+
       try {
-        const current = latest.current;
-        const res = await fetch('/api/room', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            op,
-            code: current.s?.code ?? current.code,
-            token: current.token,
-            revision: current.s?.revision,
-            requestId: crypto.randomUUID(),
-            ...extra,
-          }),
-        });
-        const data = (await res.json()) as ApiResponse;
+        const sendRequest = async (overrideRevision?: number) => {
+          const current = latest.current;
+          return fetch('/api/room', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller?.signal,
+            body: JSON.stringify({
+              op,
+              code: current.s?.code ?? current.code,
+              token: current.token,
+              revision: overrideRevision ?? current.s?.revision,
+              requestId: crypto.randomUUID(),
+              ...extra,
+            }),
+          });
+        };
+
+        let res = await sendRequest();
+        let data = (await res.json()) as ApiResponse;
+
+        if (isPoll && epochAtStart !== stateEpoch.current) {
+          return;
+        }
+
+        const actionInput = extra.input as GameActionInput | undefined;
+        if (
+          !isPoll &&
+          res.status === 409 &&
+          op === 'action' &&
+          actionInput?.type === 'nope' &&
+          data.code &&
+          data.game?.phase === 'response' &&
+          typeof data.revision === 'number' &&
+          data.game.hand.some((c) => c.id === actionInput.cardId)
+        ) {
+          res = await sendRequest(data.revision);
+          data = (await res.json()) as ApiResponse;
+        }
 
         if (data.code && data.players && data.playerId !== undefined) {
           const nextState = data as RoomState;
-          const old = current.s?.game;
+          const old = latest.current.s?.game;
           if (old && nextState.game) {
             const added = nextState.game.hand.filter(
               (c: Card) => !old.hand.some((o: Card) => o.id === c.id)
@@ -119,7 +160,6 @@ export default function Page() {
           throw new Error(data.error ?? 'คำสั่งไม่สำเร็จ');
         }
 
-        const actionInput = extra.input as GameActionInput | undefined;
         if (op === 'action' && actionInput?.type === 'pass') {
           setActionNotice('กดผ่านสำเร็จ');
         }
@@ -131,12 +171,22 @@ export default function Page() {
         }
         return data;
       } catch (e) {
+        if (e instanceof DOMException && e.name === 'AbortError') {
+          return;
+        }
         if (!silent) {
           setError(e instanceof Error ? e.message : 'เชื่อมต่อไม่สำเร็จ');
         }
       } finally {
-        lock.current = false;
-        setBusy(false);
+        if (isPoll) {
+          pollLock.current = false;
+          if (pollAbort.current === controller) {
+            pollAbort.current = null;
+          }
+        } else {
+          actionLock.current = false;
+        }
+        if (!silent) setBusy(false);
       }
     },
     []

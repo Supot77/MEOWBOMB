@@ -5,6 +5,7 @@ import {
   Ban,
   Check,
   ChevronDown,
+  ChevronRight,
   Crosshair,
   Crown,
   Flag,
@@ -371,6 +372,14 @@ export default function GameTable({
   const targetName =
     g.players.find((p) => p.id === g.pending?.targetId)?.name ?? '';
 
+  const currentIndex = Math.max(
+    0,
+    g.players.findIndex((p) => p.id === g.currentPlayerId)
+  );
+  const turnQueue = Array.from({ length: g.players.length }, (_, offset) => {
+    return g.players[(currentIndex + offset) % g.players.length];
+  }).filter((p) => p.alive);
+
   return (
     <section className={cn('pb-16', motion ? `motion-${motion}` : 'motion-idle')}>
       <RoomHeader
@@ -390,6 +399,41 @@ export default function GameTable({
           }
         />
 
+        {/* Turn order queue */}
+        {g.phase !== 'finished' && turnQueue.length > 0 && (
+          <nav
+            aria-label="ลำดับการเล่น"
+            className="mb-3 flex flex-wrap items-center gap-1.5 rounded-2xl border-2 border-ink/25 bg-paper-3 px-4 py-2.5 text-xs"
+          >
+            <span className="mr-1 font-bold text-ink-2">ลำดับตา:</span>
+            {turnQueue.map((p, idx) => (
+              <span key={p.id} className="inline-flex items-center gap-1.5">
+                <span
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-semibold tabular-nums',
+                    idx === 0
+                      ? 'border-mint-deep bg-mint font-bold text-ink'
+                      : idx === 1
+                        ? 'border-ink/40 bg-amber-soft text-ink'
+                        : 'border-ink/20 bg-paper text-ink-2'
+                  )}
+                >
+                  <span>
+                    {idx + 1}. {p.name}
+                    {p.id === me ? ' (คุณ)' : ''}
+                  </span>
+                </span>
+                {idx < turnQueue.length - 1 && (
+                  <ChevronRight
+                    className="size-3.5 shrink-0 text-ink-2"
+                    aria-hidden="true"
+                  />
+                )}
+              </span>
+            ))}
+          </nav>
+        )}
+
         {/* Opponents & seats strip */}
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
           {g.players.map((p) => {
@@ -397,6 +441,7 @@ export default function GameTable({
               room.players.find((q) => q.id === p.id)?.connected ?? false;
             const isCurrent = p.id === g.currentPlayerId && g.phase !== 'finished';
             const isTarget = g.pending?.targetId === p.id;
+            const queuePos = turnQueue.findIndex((q) => q.id === p.id);
             return (
               <div
                 key={p.id}
@@ -434,9 +479,29 @@ export default function GameTable({
                       <span>เป้าหมาย{p.id === me ? ' (คุณ)' : ''}</span>
                     </span>
                   )}
-                  <small className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-2 tabular-nums">
+                  <small className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-ink-2 tabular-nums">
                     {p.alive ? (
-                      <span>{p.handCount} ใบ</span>
+                      <>
+                        <span>{p.handCount} ใบ</span>
+                        {g.phase !== 'finished' && queuePos >= 0 && (
+                          <span
+                            className={cn(
+                              'rounded-full border px-1.5 py-0.5 text-[11px] font-semibold',
+                              queuePos === 0
+                                ? 'border-mint-deep bg-paper-3 text-ink'
+                                : queuePos === 1
+                                  ? 'border-ink/35 bg-amber-soft text-ink'
+                                  : 'border-ink/20 bg-paper text-ink-2'
+                            )}
+                          >
+                            {queuePos === 0
+                              ? 'กำลังเล่น'
+                              : queuePos === 1
+                                ? 'ถัดไป'
+                                : `คิว ${queuePos + 1}`}
+                          </span>
+                        )}
+                      </>
                     ) : (
                       <span className="inline-flex items-center gap-1 font-semibold text-danger">
                         <Skull className="size-3" aria-hidden="true" />

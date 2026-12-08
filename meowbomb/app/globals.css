@@ -41,9 +41,9 @@
   --color-boom-ray: oklch(84% 0.13 84);
   --color-boom-burst: oklch(78% 0.155 70);
 
-  /* Fonts (injected by next/font in layout.tsx) */
-  --font-body: var(--font-anuphan), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-bricolage), var(--font-anuphan), ui-sans-serif, system-ui, sans-serif;
+  /* Fonts */
+  --font-body: "Anuphan", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", "Anuphan", ui-sans-serif, system-ui, sans-serif;
 
   /* Spacing scale (4px grid) */
   --space-2xs: 4px;

@@ -1,20 +1,5 @@
 import type { Metadata } from "next";
-import { Anuphan, Bricolage_Grotesque } from "next/font/google";
 import "./globals.css";
-
-const anuphan = Anuphan({
-  subsets: ["thai", "latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-anuphan",
-  display: "swap",
-});
-
-const bricolage = Bricolage_Grotesque({
-  subsets: ["latin"],
-  weight: ["500", "700", "800"],
-  variable: "--font-bricolage",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "MEOWBOMB — คืนนี้ใครจะรอด?",
@@ -31,10 +16,20 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="th"
-      className={`${anuphan.variable} ${bricolage.variable}`}
-    >
+    <html lang="th">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link
+          rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossOrigin="anonymous"
+        />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+        <link
+          href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&family=Bricolage+Grotesque:wght@500;700;800&display=swap"
+          rel="stylesheet"
+        />
+      </head>
       <body className="min-h-dvh bg-paper text-ink antialiased">
         {children}
       </body>

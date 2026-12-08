@@ -458,6 +458,22 @@
   animation: hand-receive 640ms var(--ease-out);
 }
 
+.motion-shuffle .fan-card.play-card {
+  animation: card-shuffle 460ms var(--ease-out);
+}
+
+@keyframes card-shuffle {
+  0% {
+    transform: translate(calc(-50% + var(--fan-x)), var(--fan-y)) rotate(var(--fan-angle));
+  }
+  40% {
+    transform: translate(-50%, 16px) rotate(0deg) scale(0.96);
+  }
+  100% {
+    transform: translate(calc(-50% + var(--fan-x)), var(--fan-y)) rotate(var(--fan-angle));
+  }
+}
+
 @keyframes hand-receive {
   from {
     opacity: 0;

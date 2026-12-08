@@ -38,6 +38,7 @@ type Props = {
   facedown?: boolean;
   combo?: boolean;
   onComboChange?: (combo: boolean) => void;
+  shuffleTick?: number;
 };
 
 function readSavedOrder(orderKey?: string): string[] {
@@ -69,9 +70,11 @@ export default function CardHand({
   facedown = false,
   combo: controlledCombo,
   onComboChange,
+  shuffleTick = 0,
 }: Props) {
   const active = mine || favor;
   const [prevActive, setPrevActive] = useState(active);
+  const [prevShuffleTick, setPrevShuffleTick] = useState(shuffleTick);
   const [open, setOpen] = useState(active);
   const [center, setCenter] = useState(() =>
     Math.max(0, (sourceCards.length - 1) / 2)
@@ -94,6 +97,26 @@ export default function CardHand({
     setCenter(Math.max(0, (sourceCards.length - 1) / 2));
     setInternalCombo(false);
   }
+
+  if (prevShuffleTick !== shuffleTick) {
+    setPrevShuffleTick(shuffleTick);
+    if (shuffleTick > 0) {
+      if (order.length > 0) setOrder([]);
+      if (draft.length > 0) setDraft([]);
+      setArranging(false);
+      setCenter(Math.max(0, (sourceCards.length - 1) / 2));
+    }
+  }
+
+  useEffect(() => {
+    if (shuffleTick > 0 && orderKey) {
+      try {
+        sessionStorage.removeItem(orderKey);
+      } catch {
+        // Ignore storage access errors.
+      }
+    }
+  }, [shuffleTick, orderKey]);
 
   const ids = sourceCards.map((c) => c.id);
   const sortedIds = reconcileOrder(arranging ? draft : order, ids);

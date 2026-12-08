@@ -29,7 +29,8 @@ export default function Page() {
   const [position, setPosition] = useState(0);
   const [help, setHelp] = useState(false);
   const [arrivals, setArrivals] = useState<string[]>([]);
-  const [motion, setMotion] = useState<'draw' | 'play' | null>(null);
+  const [motion, setMotion] = useState<'draw' | 'play' | 'shuffle' | null>(null);
+  const [shuffleTick, setShuffleTick] = useState(0);
   const [actionNotice, setActionNotice] = useState('');
 
   const turnKey = s?.game
@@ -39,6 +40,7 @@ export default function Page() {
   if (prevTurnKey !== turnKey) {
     setPrevTurnKey(turnKey);
     if (selected.length > 0) setSelected([]);
+    if (shuffleTick > 0) setShuffleTick(0);
   }
 
   const latest = useRef({ s, token, code });
@@ -121,11 +123,24 @@ export default function Page() {
             const added = nextState.game.hand.filter(
               (c: Card) => !old.hand.some((o: Card) => o.id === c.id)
             );
+            const handOrderChanged =
+              old.phase === 'pair_shuffle' &&
+              nextState.game.phase === 'pair_shuffle' &&
+              old.hand.map((c) => c.id).join('|') !==
+                nextState.game.hand.map((c) => c.id).join('|');
             if (added.length) {
               setArrivals(added.map((c: Card) => c.id));
               setMotion('draw');
             } else if (nextState.game.discard.length > old.discard.length) {
               setMotion('play');
+            } else if (
+              handOrderChanged ||
+              (!isPoll &&
+                op === 'action' &&
+                actionInput?.type === 'pair_shuffle')
+            ) {
+              setMotion('shuffle');
+              setShuffleTick((t) => t + 1);
             }
           }
           setS(nextState);
@@ -364,6 +379,7 @@ export default function Page() {
             onPositionChange={setPosition}
             arrivals={arrivals}
             motion={motion}
+            shuffleTick={shuffleTick}
             busy={busy}
             onAction={sendAction}
             onReplay={() => void api('replay')}

@@ -283,6 +283,7 @@ export default function GameTable({
   onPositionChange,
   arrivals,
   motion,
+  shuffleTick = 0,
   busy,
   onAction,
   onReplay,
@@ -300,7 +301,8 @@ export default function GameTable({
   position: number;
   onPositionChange: (pos: number) => void;
   arrivals: string[];
-  motion: 'draw' | 'play' | null;
+  motion: 'draw' | 'play' | 'shuffle' | null;
+  shuffleTick?: number;
   busy: boolean;
   onAction: (input: GameActionInput) => void;
   onReplay: () => void;
@@ -582,8 +584,16 @@ export default function GameTable({
               onClick={() => onAction({ type: 'pair_shuffle' })}
               className="meow-btn inline-flex min-h-11 items-center gap-2 bg-paper-3 px-4 py-2 text-sm font-bold text-ink"
             >
-              <Shuffle className="size-4" aria-hidden="true" />
+              <Shuffle
+                className={cn('size-4', motion === 'shuffle' && 'animate-spin')}
+                aria-hidden="true"
+              />
               <span>สับตำแหน่งไพ่</span>
+              {shuffleTick > 0 && (
+                <span className="rounded-full bg-amber px-2 py-0.5 text-xs font-bold tabular-nums">
+                  {shuffleTick}
+                </span>
+              )}
             </button>
             <button
               type="button"
@@ -689,6 +699,7 @@ export default function GameTable({
           favor={g.privatePrompt?.type === 'favor'}
           combo={combo}
           onComboChange={setCombo}
+          shuffleTick={shuffleTick}
           selected={selected}
           onSelect={onSelect}
           busy={busy}

@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Check, Copy, DoorClosed, Users } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Check, Copy, DoorClosed, Eye, Users } from 'lucide-react';
+import { cn } from '../../lib/utils';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,14 +18,20 @@ import {
 export default function RoomHeader({
   code,
   playerCount,
+  spectatorCount = 0,
   isHost,
   busy,
+  compact = false,
+  actions,
   onCloseRoom,
 }: {
   code: string;
   playerCount: number;
+  spectatorCount?: number;
   isHost: boolean;
   busy: boolean;
+  compact?: boolean;
+  actions?: ReactNode;
   onCloseRoom: () => void;
 }) {
   const [copied, setCopied] = useState(false);
@@ -46,36 +53,57 @@ export default function RoomHeader({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-ink/20 py-5">
+    <div
+      className={cn(
+        'flex flex-wrap items-center justify-between gap-3 border-b-2 border-ink/20',
+        compact ? 'py-2.5 sm:py-3' : 'py-5'
+      )}
+    >
       <div>
-        <span className="block text-xs font-semibold text-ink-2">
-          รหัสห้องชวนเพื่อน
-        </span>
-        <div className="mt-1 flex flex-wrap items-center gap-3">
-          <h2 className="font-display text-3xl font-extrabold tracking-tight text-ink tabular-nums">
+        {!compact && (
+          <span className="block text-xs font-semibold text-ink-2">
+            รหัสห้องชวนเพื่อน
+          </span>
+        )}
+        <div className={cn('flex flex-wrap items-center gap-2.5', !compact && 'mt-1 gap-3')}>
+          <h2
+            className={cn(
+              'font-display font-extrabold tracking-tight text-ink tabular-nums',
+              compact ? 'text-xl sm:text-2xl' : 'text-3xl'
+            )}
+          >
             {code}
           </h2>
           <button
             type="button"
             data-state={copied ? 'copied' : 'idle'}
             onClick={handleCopy}
-            className="meow-btn inline-flex min-h-10 items-center gap-1.5 bg-paper-3 px-3.5 py-1.5 text-xs font-semibold text-ink"
+            className="meow-btn inline-flex min-h-9 items-center gap-1.5 bg-paper-3 px-3 py-1 text-xs font-semibold text-ink"
           >
             {copied ? (
-              <Check className="size-4 text-mint-deep" aria-hidden="true" />
+              <Check className="size-3.5 text-mint-deep" aria-hidden="true" />
             ) : (
-              <Copy className="size-4" aria-hidden="true" />
+              <Copy className="size-3.5" aria-hidden="true" />
             )}
             <span>{copied ? 'คัดลอกลิงก์แล้ว' : 'คัดลอกลิงก์'}</span>
           </button>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="inline-flex min-h-10 items-center gap-2 rounded-xl border-2 border-ink bg-paper-2 px-3.5 py-1.5 text-sm font-bold text-ink tabular-nums">
-          <Users className="size-4" aria-hidden="true" />
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border-2 border-ink bg-paper-2 px-3 py-1 text-xs font-bold text-ink tabular-nums sm:text-sm">
+          <Users className="size-3.5 sm:size-4" aria-hidden="true" />
           <span>{playerCount}/5 คน</span>
         </span>
+
+        {spectatorCount > 0 && (
+          <span className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border-2 border-ink bg-lavender px-2.5 py-1 text-xs font-bold text-ink tabular-nums sm:text-sm">
+            <Eye className="size-3.5 sm:size-4" aria-hidden="true" />
+            <span>ผู้ชม {spectatorCount}</span>
+          </span>
+        )}
+
+        {actions}
 
         {isHost && (
           <AlertDialog>

@@ -6,11 +6,13 @@ import {
   Check,
   Crosshair,
   Crown,
+  Dices,
   Eye,
   EyeOff,
   Flag,
   History,
   Layers,
+  LogOut,
   Minus,
   Plus,
   RotateCcw,
@@ -20,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { CARD_TYPES, NOPE_WINDOW_MS, type Card, type CardType } from '../../lib/game';
+import { computeBoardRing, nextShortestAngle, type RingPlayer } from '../../lib/board-ring';
 import { getCardMeta } from '../../lib/card-catalog';
 import { cn } from '../../lib/utils';
 import {
@@ -31,7 +34,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '../ui/alert-dialog';
 import {
   Select,
@@ -40,6 +42,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../ui/select';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '../ui/sheet';
 import { CardArt, CardFace, PlayerAvatar } from './card-art';
 import CardHand from './card-hand';
 import FutureViewer from './future-viewer';
@@ -51,13 +60,143 @@ import type { GameActionInput, PendingAction, RoomState } from './types';
 function getActionLabel(type: string): string {
   if (type === 'pair') return 'คอมโบ 2 ใบ';
   if (type === 'triple') return 'คอมโบ 3 ใบ';
+  if (type === 'insert') return 'ใส่ระเบิดคืนกอง';
   return getCardMeta(type).thai;
+}
+
+function MiniCardFan({ count }: { count: number }) {
+  const shown = Math.min(5, Math.max(0, count));
+  if (shown === 0) {
+    return <span className="text-[11px] font-bold text-ink-2">หมดมือ (0 ใบ)</span>;
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="inline-flex items-center -space-x-2" aria-hidden="true">
+        {Array.from({ length: shown }, (_, i) => {
+          const rot = (i - (shown - 1) / 2) * 8;
+          return (
+            <span
+              key={i}
+              className="inline-block h-5 w-3.5 rounded-[3px] border border-ink bg-amber shadow-[1px_1px_0_var(--color-ink)]"
+              style={{ transform: `rotate(${rot}deg)` }}
+            />
+          );
+        })}
+      </span>
+      <span className="text-xs font-bold text-ink-2 tabular-nums">{count} ใบ</span>
+    </span>
+  );
+}
+
+function SeatPod({
+  player,
+  connected,
+  isHost,
+  isCurrent,
+  isNext,
+  isTarget,
+  turnsOwed,
+  compact = false,
+}: {
+  player: RingPlayer;
+  connected: boolean;
+  isHost: boolean;
+  isCurrent: boolean;
+  isNext: boolean;
+  isTarget: boolean;
+  turnsOwed: number;
+  compact?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        'seat-pod rounded-2xl border-2 border-ink p-2.5 shadow-(--shadow-sm)',
+        compact ? 'w-full' : 'w-40 lg:w-44',
+        !player.alive
+          ? 'bg-paper-2 opacity-65'
+          : isCurrent
+            ? 'seat-pod-active border-mint-deep bg-mint'
+            : isTarget
+              ? 'seat-pod-target border-danger bg-coral-soft'
+              : 'bg-paper-3'
+      )}
+    >
+      <div className="flex items-center gap-2">
+        <div className="relative shrink-0">
+          <PlayerAvatar avatar={player.avatar} size="sm" />
+          {isCurrent && player.alive && (
+            <span
+              aria-hidden="true"
+              className="turn-dot-ping absolute -top-1 -right-1 size-3 rounded-full border border-ink bg-mint-deep"
+            />
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1">
+            <b className="truncate text-xs font-extrabold text-ink sm:text-sm">
+              {player.name}
+            </b>
+            {isHost && (
+              <Crown
+                className="size-3 shrink-0 text-ink-2"
+                aria-label="เจ้าของห้อง"
+              />
+            )}
+            {!connected && (
+              <WifiOff
+                className="size-3 shrink-0 text-danger"
+                aria-label="หลุดการเชื่อมต่อ"
+              />
+            )}
+          </div>
+
+          <div className="mt-1 flex flex-wrap items-center gap-1">
+            {player.alive ? (
+              <MiniCardFan count={player.handCount} />
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-danger">
+                <Skull className="size-3" aria-hidden="true" />
+                <span>ระเบิดแล้ว</span>
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {(isCurrent || isNext || isTarget) && player.alive && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1">
+          {isCurrent && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-ink bg-paper-3 px-2 py-0.5 text-[11px] font-extrabold text-ink tabular-nums">
+              <span>กำลังเล่น</span>
+              {turnsOwed > 1 && (
+                <span className="rounded-full bg-coral px-1.5 text-[10px] font-extrabold text-ink">
+                  ×{turnsOwed}
+                </span>
+              )}
+            </span>
+          )}
+          {!isCurrent && isNext && (
+            <span className="rounded-full border border-ink/50 bg-amber px-2 py-0.5 text-[11px] font-bold text-ink">
+              ถัดไป
+            </span>
+          )}
+          {isTarget && (
+            <span className="inline-flex items-center gap-0.5 rounded-full border border-ink bg-danger px-2 py-0.5 text-[11px] font-bold text-paper-3">
+              <Crosshair className="size-3" aria-hidden="true" />
+              <span>เป้า</span>
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function ResponseBar({
   pending,
   me,
   alive,
+  isSpectator = false,
   nopeCards,
   busy,
   onAction,
@@ -65,6 +204,7 @@ function ResponseBar({
   pending: PendingAction;
   me: string;
   alive: boolean;
+  isSpectator?: boolean;
   nopeCards: Card[];
   busy: boolean;
   onAction: (input: GameActionInput) => void;
@@ -90,13 +230,13 @@ function ResponseBar({
 
   return (
     <section
-      className="my-5 rounded-2xl border-2 border-ink bg-amber p-4 shadow-(--shadow-card) sm:p-5"
+      className="rounded-2xl border-2 border-ink bg-amber p-3.5 shadow-(--shadow-card) sm:p-4"
       aria-label="ช่วงตอบโต้ Nope"
     >
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-0 flex-1 space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <b className="text-base font-bold text-ink">
+            <b className="text-sm font-bold text-ink sm:text-base">
               {getActionLabel(pending.type)}
             </b>
             <span
@@ -107,10 +247,10 @@ function ResponseBar({
             >
               {cancelled ? 'กำลังถูกยกเลิก' : 'รอมีผล'}
             </span>
+            <span className="text-xs font-semibold text-ink-2 tabular-nums">
+              เหลือ {secondsLeft} วิ
+            </span>
           </div>
-          <p className="text-sm font-medium text-ink-2 tabular-nums">
-            ตอบโต้ได้อีก {secondsLeft} วินาที
-          </p>
           <div
             className="h-2.5 w-full overflow-hidden rounded-full border border-ink bg-paper"
             role="progressbar"
@@ -129,32 +269,39 @@ function ResponseBar({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            disabled={busy || passed || !alive}
-            onClick={() => onAction({ type: 'pass' })}
-            className="meow-btn inline-flex min-h-11 items-center gap-1.5 bg-paper-3 px-4 py-2 text-sm font-bold text-ink"
-          >
-            {passed && <Check className="size-4 text-mint-deep" aria-hidden="true" />}
-            <span>{passed ? 'ผ่านแล้ว' : 'ผ่าน'}</span>
-          </button>
+        {isSpectator ? (
+          <span className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border-2 border-ink bg-paper-3 px-3.5 py-2 text-xs font-bold text-ink">
+            <Eye className="size-4" aria-hidden="true" />
+            <span>กำลังชมช่วงตอบโต้</span>
+          </span>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={busy || passed || !alive}
+              onClick={() => onAction({ type: 'pass' })}
+              className="meow-btn inline-flex min-h-10 items-center gap-1.5 bg-paper-3 px-4 py-2 text-sm font-bold text-ink"
+            >
+              {passed && <Check className="size-4 text-mint-deep" aria-hidden="true" />}
+              <span>{passed ? 'ผ่านแล้ว' : 'ผ่าน'}</span>
+            </button>
 
-          <button
-            type="button"
-            disabled={busy || !nopeCard}
-            onClick={() => onAction({ type: 'nope', cardId: nopeCard?.id })}
-            className="meow-btn inline-flex min-h-11 items-center gap-2 bg-ink px-5 py-2 text-sm font-extrabold text-paper"
-          >
-            <Ban className="size-4 text-coral" aria-hidden="true" />
-            <span>NOPE!</span>
-            {nopeCards.length > 0 && (
-              <span className="rounded-full bg-coral px-2 py-0.5 text-xs text-ink tabular-nums">
-                {nopeCards.length}
-              </span>
-            )}
-          </button>
-        </div>
+            <button
+              type="button"
+              disabled={busy || !nopeCard}
+              onClick={() => onAction({ type: 'nope', cardId: nopeCard?.id })}
+              className="meow-btn inline-flex min-h-10 items-center gap-2 bg-ink px-5 py-2 text-sm font-extrabold text-paper"
+            >
+              <Ban className="size-4 text-coral" aria-hidden="true" />
+              <span>NOPE!</span>
+              {nopeCards.length > 0 && (
+                <span className="rounded-full bg-coral px-2 py-0.5 text-xs text-ink tabular-nums">
+                  {nopeCards.length}
+                </span>
+              )}
+            </button>
+          </div>
+        )}
       </div>
     </section>
   );
@@ -178,7 +325,7 @@ function InsertPrompt({
 
   return (
     <section
-      className="my-5 space-y-4 rounded-2xl border-2 border-ink bg-mint p-5 shadow-(--shadow-card)"
+      className="space-y-3 rounded-2xl border-2 border-ink bg-mint p-4 shadow-(--shadow-card)"
       aria-label="ใส่ระเบิดคืนกอง"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -200,7 +347,7 @@ function InsertPrompt({
           type="button"
           onClick={() => onPositionChange(0)}
           className={cn(
-            'meow-btn min-h-11 px-3.5 py-2 text-xs font-bold text-ink',
+            'meow-btn min-h-10 px-3 py-1.5 text-xs font-bold text-ink',
             safePos === 0 ? 'bg-amber' : 'bg-paper-3'
           )}
         >
@@ -210,7 +357,7 @@ function InsertPrompt({
           type="button"
           onClick={() => onPositionChange(middle)}
           className={cn(
-            'meow-btn min-h-11 px-3.5 py-2 text-xs font-bold text-ink tabular-nums',
+            'meow-btn min-h-10 px-3 py-1.5 text-xs font-bold text-ink tabular-nums',
             safePos === middle && middle !== 0 ? 'bg-amber' : 'bg-paper-3'
           )}
         >
@@ -220,7 +367,7 @@ function InsertPrompt({
           type="button"
           onClick={() => onPositionChange(deckCount)}
           className={cn(
-            'meow-btn min-h-11 px-3.5 py-2 text-xs font-bold text-ink tabular-nums',
+            'meow-btn min-h-10 px-3 py-1.5 text-xs font-bold text-ink tabular-nums',
             safePos === deckCount && deckCount !== 0 ? 'bg-amber' : 'bg-paper-3'
           )}
         >
@@ -234,7 +381,7 @@ function InsertPrompt({
           disabled={safePos <= 0}
           aria-label="ขยับขึ้นบนกอง"
           onClick={() => onPositionChange(Math.max(0, safePos - 1))}
-          className="meow-btn inline-flex size-11 items-center justify-center bg-paper-3 text-ink"
+          className="meow-btn inline-flex size-10 items-center justify-center bg-paper-3 text-ink"
         >
           <Minus className="size-4" aria-hidden="true" />
         </button>
@@ -254,7 +401,7 @@ function InsertPrompt({
           disabled={safePos >= deckCount}
           aria-label="ขยับลงล่างกอง"
           onClick={() => onPositionChange(Math.min(deckCount, safePos + 1))}
-          className="meow-btn inline-flex size-11 items-center justify-center bg-paper-3 text-ink"
+          className="meow-btn inline-flex size-10 items-center justify-center bg-paper-3 text-ink"
         >
           <Plus className="size-4" aria-hidden="true" />
         </button>
@@ -263,7 +410,7 @@ function InsertPrompt({
           type="button"
           disabled={busy}
           onClick={() => onInsert(safePos)}
-          className="meow-btn min-h-11 bg-coral px-5 py-2 text-sm font-bold text-ink"
+          className="meow-btn min-h-10 bg-coral px-5 py-2 text-sm font-bold text-ink"
         >
           ใส่คืนแบบลับ
         </button>
@@ -289,6 +436,7 @@ export default function GameTable({
   onAction,
   onReplay,
   onAbandon,
+  onLeave,
   onCloseRoom,
   onError,
 }: {
@@ -308,6 +456,7 @@ export default function GameTable({
   onAction: (input: GameActionInput) => void;
   onReplay: () => void;
   onAbandon: () => void;
+  onLeave: () => void;
   onCloseRoom: () => void;
   onError: (msg: string) => void;
 }) {
@@ -315,6 +464,18 @@ export default function GameTable({
   const me = room.playerId;
   const mine = g.currentPlayerId === me;
   const mePlayer = g.players.find((p) => p.id === me);
+  const spectators = room.spectators ?? [];
+  const meSpectator = spectators.find((s) => s.id === me);
+  const isSpectator = Boolean(room.isSpectator || (!mePlayer && meSpectator));
+
+  const [logOpen, setLogOpen] = useState(false);
+  const [seenLogCount, setSeenLogCount] = useState(g.log.length);
+  const [abandonOpen, setAbandonOpen] = useState(false);
+  if (logOpen && seenLogCount !== g.log.length) {
+    setSeenLogCount(g.log.length);
+  }
+  const hasUnreadLog = !logOpen && g.log.length > seenLogCount;
+
   const chosen = g.hand.filter((c) => selected.includes(c.id));
   const needsTarget =
     chosen.length > 1 ||
@@ -343,7 +504,7 @@ export default function GameTable({
     g.hand.some(
       (c) =>
         c.id !== singleCard.id &&
-        (c.type === singleCard.type ||
+        ((singleCard.type.startsWith('cat') && c.type === singleCard.type) ||
           (singleCard.type === 'attack' && c.type === 'targeted_attack') ||
           (singleCard.type === 'targeted_attack' && c.type === 'attack'))
     );
@@ -354,6 +515,7 @@ export default function GameTable({
   const isSameCombo =
     chosen.length >= 2 &&
     chosen.length <= 3 &&
+    chosen[0].type.startsWith('cat') &&
     chosen.every((c) => c.type === chosen[0].type);
   const invalidCombo = chosen.length > 1 && !isTargetedCombo && !isSameCombo;
   const canPlaySelection =
@@ -367,693 +529,93 @@ export default function GameTable({
 
   const lastDiscard = g.discard.at(-1);
   const winner = g.players.find((p) => p.id === g.winnerId);
+  const currentPlayer = g.players.find((p) => p.id === g.currentPlayerId);
   const actorName =
     g.players.find((p) => p.id === g.pending?.actorId)?.name ?? '';
   const targetName =
     g.players.find((p) => p.id === g.pending?.targetId)?.name ?? '';
 
-  const currentIndex = Math.max(
-    0,
-    g.players.findIndex((p) => p.id === g.currentPlayerId)
-  );
-  const turnQueue = Array.from({ length: g.players.length }, (_, offset) => {
-    return g.players[(currentIndex + offset) % g.players.length];
-  }).filter((p) => p.alive);
-  const opponents = g.players.filter((p) => p.id !== me);
-  const myQueuePos = turnQueue.findIndex((q) => q.id === me);
+  const ring = computeBoardRing(g.players, me, g.currentPlayerId, isSpectator);
+  const [prevTargetAngle, setPrevTargetAngle] = useState(ring.activeAngleDeg);
+  const [pointerAngle, setPointerAngle] = useState(ring.activeAngleDeg);
+  if (prevTargetAngle !== ring.activeAngleDeg) {
+    setPrevTargetAngle(ring.activeAngleDeg);
+    setPointerAngle((prev) => nextShortestAngle(prev, ring.activeAngleDeg));
+  }
+
+  const myQueuePos = ring.turnQueue.findIndex((q) => q.id === me);
   const myIsTarget = g.pending?.targetId === me;
+  const isOpeningTurn =
+    g.phase === 'turn' && g.log.length === 1 && g.discard.length === 0;
+  const latestLog = g.log.at(-1);
 
   return (
-    <section className={cn('pb-16', motion ? `motion-${motion}` : 'motion-idle')}>
+    <section className={cn('pb-8', motion ? `motion-${motion}` : 'motion-idle')}>
       <RoomHeader
         code={room.code}
         playerCount={room.players.length}
+        spectatorCount={spectators.length}
         isHost={room.host === me}
         busy={busy}
+        compact
+        actions={
+          <button
+            type="button"
+            onClick={() => {
+              setLogOpen(true);
+              setSeenLogCount(g.log.length);
+            }}
+            className="meow-btn relative inline-flex min-h-9 items-center gap-1.5 bg-amber px-3 py-1 text-xs font-bold text-ink"
+          >
+            <History className="size-3.5" aria-hidden="true" />
+            <span>บันทึกเหตุการณ์</span>
+            <span className="rounded-full bg-paper-3 px-1.5 py-0.5 text-[11px] tabular-nums">
+              {g.log.length}
+            </span>
+            {hasUnreadLog && (
+              <span
+                aria-label="มีเหตุการณ์ใหม่"
+                className="turn-dot-ping absolute -top-1 -right-1 size-2.5 rounded-full border border-ink bg-danger"
+              />
+            )}
+          </button>
+        }
         onCloseRoom={onCloseRoom}
       />
 
-      <div className="pt-5">
-        <GameCues
-          game={g}
-          me={me}
-          isOpeningTurn={
-            g.phase === 'turn' && g.log.length === 1 && g.discard.length === 0
-          }
-        />
+      {/* Keep turn-pop, defuse cue, and BOOM explosion overlays active */}
+      <GameCues game={g} me={me} isOpeningTurn={isOpeningTurn} hideStrip />
 
-        <div className="mt-4 grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]">
-          {/* Left column: opponents, center tabletop, prompts, and player's own zone */}
-          <div className="min-w-0 space-y-5">
-            {/* Opponents strip */}
-            <section aria-label="ฝั่งเพื่อนและคู่แข่ง" className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-extrabold text-ink-2">
-                  ฝั่งเพื่อน ({opponents.length} คน)
-                </h3>
-                <span className="text-xs text-ink-2 tabular-nums">
-                  รอด {opponents.filter((p) => p.alive).length} / {opponents.length} คน
-                </span>
-              </div>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-                {opponents.map((p) => {
-                  const connected =
-                    room.players.find((q) => q.id === p.id)?.connected ?? false;
-                  const isCurrent = p.id === g.currentPlayerId && g.phase !== 'finished';
-                  const isTarget = g.pending?.targetId === p.id;
-                  const queuePos = turnQueue.findIndex((q) => q.id === p.id);
-                  return (
-                    <div
-                      key={p.id}
-                      className={cn(
-                        'flex items-center gap-3 rounded-2xl border-2 border-ink/30 bg-paper-3 p-3',
-                        isCurrent &&
-                          'border-mint-deep bg-mint shadow-(--shadow-sm) outline-2 outline-offset-2 outline-mint-deep',
-                        isTarget && 'border-danger shadow-[3px_3px_0_var(--color-danger)]',
-                        !p.alive && 'opacity-60'
-                      )}
-                    >
-                      <PlayerAvatar avatar={p.avatar} size="sm" />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1">
-                          <b className="truncate text-sm font-bold text-ink">
-                            {p.name}
-                          </b>
-                          {p.id === room.host && (
-                            <Crown
-                              className="size-3.5 shrink-0 text-ink-2"
-                              aria-label="เจ้าของห้อง"
-                            />
-                          )}
-                          {!connected && (
-                            <WifiOff
-                              className="size-3.5 shrink-0 text-danger"
-                              aria-label="หลุดการเชื่อมต่อ"
-                            />
-                          )}
-                        </div>
-                        {isTarget && (
-                          <span className="mt-0.5 inline-flex items-center gap-1 text-xs font-bold text-danger">
-                            <Crosshair className="size-3" aria-hidden="true" />
-                            <span>เป้าหมาย</span>
-                          </span>
-                        )}
-                        <small className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-ink-2 tabular-nums">
-                          {p.alive ? (
-                            <>
-                              <span>{p.handCount} ใบ</span>
-                              {g.phase !== 'finished' && queuePos >= 0 && (
-                                <span
-                                  className={cn(
-                                    'rounded-full border px-1.5 py-0.5 text-[11px] font-semibold',
-                                    queuePos === 0
-                                      ? 'border-mint-deep bg-paper-3 text-ink'
-                                      : queuePos === 1
-                                        ? 'border-ink/35 bg-amber-soft text-ink'
-                                        : 'border-ink/20 bg-paper text-ink-2'
-                                  )}
-                                >
-                                  {queuePos === 0
-                                    ? 'กำลังเล่น'
-                                    : queuePos === 1
-                                      ? 'ถัดไป'
-                                      : `คิว ${queuePos + 1}`}
-                                </span>
-                              )}
-                            </>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 font-semibold text-danger">
-                              <Skull className="size-3" aria-hidden="true" />
-                              <span>ระเบิดแล้ว</span>
-                            </span>
-                          )}
-                        </small>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
+      {/* Slide-over Option A Drawer: turn queue, spectators, event log, and abandon vote */}
+      <Sheet open={logOpen} onOpenChange={setLogOpen}>
+        <SheetContent
+          side="right"
+          className="flex flex-col gap-0 border-l-2 border-ink bg-paper p-0 text-ink sm:max-w-sm"
+        >
+          <SheetHeader className="border-b-2 border-ink/15 bg-paper-2 px-5 py-4">
+            <SheetTitle className="flex items-center gap-2 text-lg font-extrabold text-ink">
+              <History className="size-5" aria-hidden="true" />
+              <span>ข้อมูลวง & บันทึกเหตุการณ์</span>
+            </SheetTitle>
+            <SheetDescription className="text-xs text-ink-2">
+              ลำดับเทิร์นตามเข็มนาฬิกา เหตุการณ์ล่าสุด และรายชื่อผู้ชม
+            </SheetDescription>
+          </SheetHeader>
 
-            {/* Center tabletop: winner spotlight OR draw/discard piles */}
-            {g.phase === 'finished' ? (
-              <div className="table-felt flex flex-col items-center gap-5 p-6 text-center sm:flex-row sm:justify-center sm:gap-8 sm:p-8">
-                <div className="rounded-2xl border-2 border-ink bg-amber p-2 shadow-(--shadow-card)">
-                  <CardArt type="winner" className="size-24 sm:size-28" />
-                </div>
-                <div className="space-y-3">
-                  <span className="inline-block rounded-full border-2 border-ink bg-mint px-3 py-0.5 text-xs font-bold text-ink">
-                    ผู้รอดชีวิตตัวสุดท้าย
-                  </span>
-                  <div className="flex items-center justify-center gap-3">
-                    <PlayerAvatar avatar={winner?.avatar} size="md" />
-                    <h2 className="text-3xl font-extrabold text-ink">
-                      {winner?.name ?? ''}
-                    </h2>
-                  </div>
-                  {room.host === me ? (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={onReplay}
-                      className="meow-btn inline-flex min-h-11 items-center gap-2 bg-coral px-5 py-2.5 text-sm font-bold text-ink"
-                    >
-                      <RotateCcw className="size-4" aria-hidden="true" />
-                      <span>กลับล็อบบี้ เล่นอีกครั้ง</span>
-                    </button>
-                  ) : (
-                    <p className="text-sm text-ink-2">
-                      รอเจ้าของห้องกดเริ่มรอบใหม่
-                    </p>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="table-felt flex flex-col items-center justify-center gap-6 p-5 sm:flex-row sm:gap-12 sm:p-7">
-                <div className="space-y-1 text-center">
-                  <span className="text-xs font-semibold text-ink-2">
-                    {mine ? 'ถึงตาคุณแล้ว' : 'รอตาของเพื่อน'}
-                  </span>
-                  <h2 className="text-2xl font-extrabold text-ink sm:text-3xl">
-                    {g.players.find((p) => p.id === g.currentPlayerId)?.name ?? ''}
-                  </h2>
-                  <p className="text-sm font-semibold text-ink-2 tabular-nums">
-                    เหลือ {g.turnsOwed} เทิร์น
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-5 sm:gap-7">
-                  <button
-                    type="button"
-                    className="deck-pile"
-                    disabled={busy || !mine || g.phase !== 'turn'}
-                    onClick={() => onAction({ type: 'draw' })}
-                  >
-                    <CardArt type="back" />
-                    <b className="text-sm font-bold text-ink">จั่วไพ่</b>
-                    <small className="text-xs text-ink-2 tabular-nums">
-                      เหลือ {g.deckCount} ใบ
-                    </small>
-                  </button>
-
-                  <div className="discard-pile">
-                    <small className="text-xs text-ink-2 tabular-nums">
-                      กองทิ้ง ({g.discard.length} ใบ)
-                    </small>
-                    <CardArt
-                      key={lastDiscard?.id ?? 'empty'}
-                      type={lastDiscard?.type ?? 'back'}
-                      className="discard-art"
-                    />
-                    <b className="text-sm font-bold text-ink">
-                      {lastDiscard ? getCardMeta(lastDiscard.type).thai : 'ยังไม่มีไพ่'}
-                    </b>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Public target notice */}
-            {g.pending?.targetId && (
-              <section
-                className={cn(
-                  'rounded-2xl border-2 border-ink bg-amber-soft px-5 py-4 break-words',
-                  g.pending.targetId === me && 'border-[3px] bg-coral-soft'
-                )}
-                role="status"
-                aria-live="polite"
-              >
-                <div className="flex items-center gap-2 font-bold text-ink">
-                  <Crosshair className="size-4 text-danger" aria-hidden="true" />
-                  <span>
-                    {g.pending.targetId === me
-                      ? 'คุณเป็นเป้าหมายของแอคชั่น'
-                      : 'เป้าหมายของแอคชั่น'}
-                  </span>
-                </div>
-                <p className="mt-1 text-sm font-medium text-ink">
-                  {actorName} ใช้ {getActionLabel(g.pending.type)} ให้ {targetName}
-                  {g.pending.targetId === me ? ' (คุณ)' : ''}
-                </p>
-                {g.phase === 'response' && (
-                  <small className="mt-1 block text-xs text-ink-2">
-                    {g.pending.nopes % 2
-                      ? 'แอคชั่นกำลังถูก Nope ยกเลิก'
-                      : 'ใช้ Nope หรือกดผ่านในช่วงตอบโต้ได้'}
-                  </small>
-                )}
-              </section>
-            )}
-
-            {/* Nope 8s response window */}
-            {g.phase === 'response' && g.pending && (
-              <ResponseBar
-                pending={g.pending}
-                me={me}
-                alive={Boolean(mePlayer?.alive)}
-                nopeCards={g.hand.filter((c) => c.type === 'nope')}
-                busy={busy}
-                onAction={onAction}
-              />
-            )}
-
-            {/* Private action prompts */}
-            {g.privatePrompt?.type === 'pair_shuffle' && (
-              <section className="flex flex-wrap items-center gap-3 rounded-2xl border-2 border-ink bg-mint p-4 shadow-(--shadow-card)">
-                <b className="flex-1 text-sm font-bold text-ink">
-                  เพื่อนลง Pair ใส่คุณ สับตำแหน่งไพ่ก่อนให้เลือกได้
-                </b>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => onAction({ type: 'pair_shuffle' })}
-                  className="meow-btn inline-flex min-h-11 items-center gap-2 bg-paper-3 px-4 py-2 text-sm font-bold text-ink"
-                >
-                  <Shuffle
-                    className={cn('size-4', motion === 'shuffle' && 'animate-spin')}
-                    aria-hidden="true"
-                  />
-                  <span>สับตำแหน่งไพ่</span>
-                  {shuffleTick > 0 && (
-                    <span className="rounded-full bg-amber px-2 py-0.5 text-xs font-bold tabular-nums">
-                      {shuffleTick}
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => onAction({ type: 'pair_ready' })}
-                  className="meow-btn inline-flex min-h-11 items-center gap-2 bg-coral px-4 py-2 text-sm font-bold text-ink"
-                >
-                  <Check className="size-4" aria-hidden="true" />
-                  <span>พร้อม ให้เพื่อนเลือก</span>
-                </button>
-              </section>
-            )}
-
-            {g.privatePrompt?.type === 'pair_pick' && (
-              <PairPicker
-                count={g.privatePrompt.count}
-                busy={busy}
-                onPick={(pos) => onAction({ type: 'pair_pick', position: pos })}
-              />
-            )}
-
-            {['pair_shuffle', 'pair_pick'].includes(g.phase) && !g.privatePrompt && (
-              <p className="py-3 text-center text-sm font-medium text-ink-2">
-                {g.phase === 'pair_shuffle'
-                  ? 'รอเป้าหมายสับไพ่และกดพร้อม'
-                  : 'รอคนลง Pair เลือกไพ่คว่ำ'}
-              </p>
-            )}
-
-            {g.privatePrompt &&
-              (g.privatePrompt.type === 'future' ||
-                g.privatePrompt.type === 'alter_future') && (
-                <FutureViewer
-                  cards={g.privatePrompt.cards}
-                  busy={busy}
-                  reorder={g.privatePrompt.type === 'alter_future'}
-                  onDone={(order) =>
-                    onAction(
-                      g.privatePrompt?.type === 'alter_future'
-                        ? { type: 'confirm_future_order', order }
-                        : { type: 'close_future' }
-                    )
-                  }
-                  render={(card) => <CardFace card={card} compact />}
-                />
-              )}
-
-            {g.privatePrompt?.type === 'insert' && (
-              <InsertPrompt
-                deckCount={g.deckCount}
-                position={position}
-                onPositionChange={onPositionChange}
-                busy={busy}
-                onInsert={(pos) => onAction({ type: 'insert', position: pos })}
-              />
-            )}
-
-            {g.privatePrompt?.type === 'favor' && (
-              <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-ink bg-mint p-4 shadow-(--shadow-card)">
-                <b className="text-sm font-bold text-ink">
-                  เลือกไพ่จากมือ 1 ใบเพื่อให้เพื่อน
-                </b>
-                <button
-                  type="button"
-                  disabled={busy || selected.length !== 1}
-                  onClick={() => onAction({ type: 'give', cardId: selected[0] })}
-                  className="meow-btn min-h-11 bg-coral px-5 py-2 text-sm font-bold text-ink"
-                >
-                  ให้ไพ่ที่เลือก
-                </button>
-              </section>
-            )}
-
-            {!g.privatePrompt &&
-              ['future', 'alter_future', 'insert', 'favor'].includes(g.phase) && (
-                <p className="py-3 text-center text-sm font-medium text-ink-2">
-                  รอเพื่อนเลือก ({getActionLabel(g.phase)})
-                </p>
-              )}
-
-            {/* Player's own zone */}
-            <section
-              id="my-hand"
-              aria-label="ฝั่งของคุณ"
-              className={cn(
-                'rounded-3xl border-2 border-ink bg-paper-2 p-4 shadow-(--shadow-card) sm:p-5',
-                mine &&
-                  g.phase !== 'finished' &&
-                  'border-mint-deep outline-2 outline-offset-2 outline-mint-deep',
-                myIsTarget && 'border-danger'
-              )}
-            >
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-ink/15 pb-3">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <PlayerAvatar avatar={mePlayer?.avatar} size="sm" />
-                  <div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs font-extrabold text-ink-2">
-                        ฝั่งของคุณ
-                      </span>
-                      <b className="text-base font-extrabold text-ink">
-                        {mePlayer?.name ?? ''}
-                      </b>
-                      {me === room.host && (
-                        <Crown
-                          className="size-3.5 shrink-0 text-ink-2"
-                          aria-label="เจ้าของห้อง"
-                        />
-                      )}
-                      {mePlayer?.alive && g.phase !== 'finished' && myQueuePos >= 0 && (
-                        <span
-                          className={cn(
-                            'rounded-full border px-2 py-0.5 text-[11px] font-bold',
-                            myQueuePos === 0
-                              ? 'border-mint-deep bg-mint text-ink'
-                              : myQueuePos === 1
-                                ? 'border-ink/35 bg-amber-soft text-ink'
-                                : 'border-ink/20 bg-paper-3 text-ink-2'
-                          )}
-                        >
-                          {myQueuePos === 0
-                            ? 'กำลังเล่น'
-                            : myQueuePos === 1
-                              ? 'ถัดไป'
-                              : `คิว ${myQueuePos + 1}`}
-                        </span>
-                      )}
-                      {!mePlayer?.alive && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-danger bg-coral-soft px-2 py-0.5 text-[11px] font-bold text-danger">
-                          <Skull className="size-3" aria-hidden="true" />
-                          <span>ระเบิดแล้ว</span>
-                        </span>
-                      )}
-                      {myIsTarget && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-danger bg-coral-soft px-2 py-0.5 text-[11px] font-bold text-danger">
-                          <Crosshair className="size-3" aria-hidden="true" />
-                          <span>เป้าหมาย</span>
-                        </span>
-                      )}
-                    </div>
-                    {mePlayer?.alive && (
-                      <p className="mt-0.5 text-xs text-ink-2 tabular-nums">
-                        ไพ่ในมือ {g.hand.length} ใบ (แตะไพ่เพื่อดูคำอธิบาย)
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {mePlayer?.alive && g.phase !== 'finished' && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    aria-pressed={Boolean(g.deadPeekAllowed)}
-                    onClick={() =>
-                      onAction({
-                        type: 'set_dead_peek',
-                        allow: !g.deadPeekAllowed,
-                      })
-                    }
-                    className={cn(
-                      'meow-btn inline-flex min-h-10 items-center gap-2 px-3.5 py-1.5 text-xs font-bold text-ink',
-                      g.deadPeekAllowed ? 'bg-mint' : 'bg-paper-3'
-                    )}
-                  >
-                    {g.deadPeekAllowed ? (
-                      <Eye className="size-4 text-mint-deep" aria-hidden="true" />
-                    ) : (
-                      <EyeOff className="size-4 text-ink-2" aria-hidden="true" />
-                    )}
-                    <span>
-                      {g.deadPeekAllowed
-                        ? 'คนตายดูไพ่ฉันได้: เปิด'
-                        : 'คนตายดูไพ่ฉันได้: ปิด'}
-                    </span>
-                  </button>
-                )}
-              </div>
-
-              {mePlayer?.alive ? (
-                <>
-                  <CardHand
-                    key={`${room.code}:${me}`}
-                    orderKey={`meowbomb-hand-order:${room.code}:${me}`}
-                    cardLabel={(c) => getCardMeta(c.type).thai}
-                    arrivals={arrivals}
-                    cards={g.hand}
-                    mine={mine}
-                    phase={g.phase}
-                    favor={g.privatePrompt?.type === 'favor'}
-                    combo={combo}
-                    onComboChange={setCombo}
-                    shuffleTick={shuffleTick}
-                    selected={selected}
-                    onSelect={onSelect}
-                    busy={busy}
-                    onConfirm={(card) => {
-                      if (g.phase === 'response' && card.type === 'nope') {
-                        onAction({ type: 'nope', cardId: card.id });
-                        return;
-                      }
-                      if (g.privatePrompt?.type === 'favor') {
-                        onAction({ type: 'give', cardId: card.id });
-                        return;
-                      }
-                      if (!mine || g.phase !== 'turn') {
-                        onError('ยังไม่ถึงตา ใช้ได้เฉพาะ Nope ในช่วงตอบโต้');
-                        return;
-                      }
-                      if (
-                        ['bomb', 'defuse', 'nope'].includes(card.type) ||
-                        card.type.startsWith('cat')
-                      ) {
-                        onError('ใบนี้ใช้เดี่ยวไม่ได้ กด “เลือกเพิ่มเป็นคอมโบ” เพื่อเลือก 2 หรือ 3 ใบ');
-                        return;
-                      }
-                      if (
-                        ['favor', 'targeted_attack'].includes(card.type) &&
-                        !effectiveTarget
-                      ) {
-                        onError('เลือกเพื่อนเป้าหมายด้านล่าง แล้วแตะการ์ดซ้ำเพื่อเล่น');
-                        return;
-                      }
-                      onAction({
-                        type: 'play',
-                        cardIds: [card.id],
-                        targetId: effectiveTarget || undefined,
-                      });
-                    }}
-                    render={(card) => <CardFace card={card} />}
-                  />
-
-                  {/* Selected cards / combo action bar */}
-                  {chosen.length > 0 && (
-                    <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border-2 border-ink bg-paper-3 p-4 shadow-(--shadow-card)">
-                      <div className="inline-flex items-center gap-2 font-bold text-ink">
-                        <Layers className="size-4 text-coral" aria-hidden="true" />
-                        <span>
-                          {chosen.length > 1
-                            ? `คอมโบ ${chosen.length} ใบ`
-                            : getCardMeta(chosen[0].type).thai}
-                        </span>
-                      </div>
-
-                      {singleCard && hasComboPartner && !combo && mine && g.phase === 'turn' && (
-                        <button
-                          type="button"
-                          onClick={() => setCombo(true)}
-                          className="meow-btn min-h-11 bg-amber px-4 py-2 text-xs font-bold text-ink"
-                        >
-                          เลือกเพิ่มเป็นคอมโบ
-                        </button>
-                      )}
-
-                      {singleBlocked && (
-                        <span className="text-xs font-semibold text-ink-2">
-                          {hasComboPartner
-                            ? 'ใบนี้ใช้เดี่ยวไม่ได้ แตะไพ่ชื่อเดียวกันเพิ่มเป็น 2 ถึง 3 ใบ'
-                            : 'ใบนี้ใช้เดี่ยวไม่ได้'}
-                        </span>
-                      )}
-
-                      {invalidCombo && (
-                        <span className="text-xs font-semibold text-danger">
-                          คอมโบต้องใช้ไพ่ชื่อเดียวกัน 2 ถึง 3 ใบ (หรือ Attack คู่ Targeted Attack)
-                        </span>
-                      )}
-
-                      {needsTarget && (
-                        <Select value={effectiveTarget} onValueChange={onTargetChange}>
-                          <SelectTrigger
-                            aria-label="เลือกเป้าหมาย"
-                            className="min-h-11 min-w-44 border-2 border-ink bg-paper text-sm font-semibold text-ink"
-                          >
-                            <SelectValue placeholder="เลือกเพื่อนเป้าหมาย" />
-                          </SelectTrigger>
-                          <SelectContent className="z-[80] border-2 border-ink bg-paper-3 text-ink">
-                            {livingTargets.map((p) => (
-                              <SelectItem key={p.id} value={p.id}>
-                                {p.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
-
-                      {chosen.length === 3 && (
-                        <Select
-                          value={request}
-                          onValueChange={(val) => onRequestChange(val as CardType)}
-                        >
-                          <SelectTrigger
-                            aria-label="ขอไพ่ชนิด"
-                            className="min-h-11 min-w-44 border-2 border-ink bg-paper text-sm font-semibold text-ink"
-                          >
-                            <SelectValue placeholder="เลือกชนิดไพ่ที่ขอ" />
-                          </SelectTrigger>
-                          <SelectContent className="z-[80] border-2 border-ink bg-paper-3 text-ink">
-                            {CARD_TYPES.map((t) => (
-                              <SelectItem key={t} value={t}>
-                                {getCardMeta(t).thai}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
-
-                      <div className="ml-auto flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={!canPlaySelection}
-                          onClick={() =>
-                            onAction({
-                              type: 'play',
-                              cardIds: selected,
-                              targetId: effectiveTarget || undefined,
-                              requestedType: request,
-                            })
-                          }
-                          className="meow-btn min-h-11 bg-coral px-5 py-2 text-sm font-bold text-ink"
-                        >
-                          เล่นไพ่
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCombo(false);
-                            onSelect([]);
-                          }}
-                          className="inline-flex min-h-11 items-center gap-1 rounded-xl px-3 py-2 text-sm font-semibold text-ink-2 hover:bg-paper-2 hover:text-ink"
-                        >
-                          <X className="size-4" aria-hidden="true" />
-                          <span>ยกเลิก</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <div
-                  aria-label="โหมดผู้ชมสำหรับผู้เล่นที่ออกแล้ว"
-                  className="space-y-4"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="inline-flex items-center gap-2">
-                      <Eye className="size-5 text-ink" aria-hidden="true" />
-                      <h3 className="text-lg font-bold text-ink">
-                        โหมดผู้ชม (ดูไพ่เพื่อนที่อนุญาต)
-                      </h3>
-                    </div>
-                    <span className="text-xs font-medium text-ink-2 tabular-nums">
-                      เปิดให้ดู {g.spectateHands?.length ?? 0} คน
-                    </span>
-                  </div>
-
-                  {!g.spectateHands || g.spectateHands.length === 0 ? (
-                    <p className="rounded-xl border border-dashed border-ink/35 bg-paper-3 px-4 py-6 text-center text-sm text-ink-2">
-                      ยังไม่มีผู้เล่นที่ยังมีชีวิตเปิดให้คนตายดูไพ่
-                    </p>
-                  ) : (
-                    <div className="space-y-4">
-                      {g.spectateHands.map((entry) => (
-                        <div
-                          key={entry.playerId}
-                          className="rounded-2xl border-2 border-ink bg-paper-3 p-4"
-                        >
-                          <div className="mb-3 flex items-center gap-2.5">
-                            <PlayerAvatar avatar={entry.avatar} size="sm" />
-                            <b className="text-sm font-bold text-ink">{entry.name}</b>
-                            <span className="rounded-full border border-ink/25 bg-paper-2 px-2 py-0.5 text-xs font-semibold text-ink-2 tabular-nums">
-                              {entry.cards.length} ใบ
-                            </span>
-                          </div>
-                          <div className="flex gap-2.5 overflow-x-auto pb-2">
-                            {entry.cards.map((card) => {
-                              const meta = getCardMeta(card.type);
-                              return (
-                                <div
-                                  key={card.id}
-                                  className={cn(
-                                    'play-card w-32 shrink-0 p-2.5',
-                                    meta.tone !== 'neutral' && `tone-${meta.tone}`
-                                  )}
-                                >
-                                  <CardFace card={card} compact />
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </section>
-          </div>
-
-          {/* Right column: turn order queue, live event log, and abandon vote */}
-          <aside
-            aria-label="ลำดับการเล่นและบันทึกเหตุการณ์"
-            className="space-y-4 lg:sticky lg:top-4"
-          >
-            {g.phase !== 'finished' && turnQueue.length > 0 && (
+          <div className="flex-1 space-y-4 overflow-y-auto p-5">
+            {g.phase !== 'finished' && ring.turnQueue.length > 0 && (
               <nav
                 aria-label="ลำดับการเล่น"
-                className="rounded-2xl border-2 border-ink/30 bg-paper-3 p-4"
+                className="rounded-2xl border-2 border-ink/30 bg-paper-3 p-3.5"
               >
-                <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="mb-2.5 flex items-center justify-between gap-2">
                   <span className="text-sm font-bold text-ink">ลำดับการเล่น</span>
                   <span className="rounded-full bg-paper-2 px-2 py-0.5 text-xs font-semibold text-ink-2 tabular-nums">
-                    {turnQueue.length} คน
+                    {ring.turnQueue.length} คน
                   </span>
                 </div>
                 <ol className="space-y-1.5 text-xs">
-                  {turnQueue.map((p, idx) => (
+                  {ring.turnQueue.map((p, idx) => (
                     <li
                       key={p.id}
                       className={cn(
@@ -1082,73 +644,856 @@ export default function GameTable({
               </nav>
             )}
 
+            {spectators.length > 0 && (
+              <section
+                aria-label="ผู้ชมในห้อง"
+                className="rounded-2xl border-2 border-ink/30 bg-paper-3 p-3.5"
+              >
+                <div className="mb-2.5 flex items-center justify-between gap-2 font-bold text-ink">
+                  <span className="inline-flex items-center gap-2 text-sm">
+                    <Eye className="size-4 text-ink-2" aria-hidden="true" />
+                    <span>ผู้ชมในห้อง</span>
+                  </span>
+                  <span className="rounded-full bg-lavender px-2 py-0.5 text-xs font-semibold text-ink tabular-nums">
+                    {spectators.length} คน
+                  </span>
+                </div>
+                <ul className="flex flex-wrap gap-1.5">
+                  {spectators.map((s) => (
+                    <li
+                      key={s.id}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 rounded-xl border border-ink/30 bg-paper-2 px-2.5 py-1 text-xs font-semibold text-ink',
+                        !s.connected && 'opacity-60'
+                      )}
+                    >
+                      <PlayerAvatar avatar={s.avatar} size="sm" className="size-5" />
+                      <span className="max-w-32 truncate">
+                        {s.name}
+                        {s.id === me ? ' (คุณ)' : ''}
+                      </span>
+                      {!s.connected && (
+                        <WifiOff
+                          className="size-3 text-danger"
+                          aria-label="หลุดการเชื่อมต่อ"
+                        />
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
             <section
               aria-label="บันทึกเหตุการณ์"
-              className="rounded-2xl border-2 border-ink/30 bg-paper-3 p-4 text-sm"
+              className="rounded-2xl border-2 border-ink/30 bg-paper-3 p-3.5 text-sm"
             >
               <div className="flex items-center justify-between gap-2 font-bold text-ink">
-                <span className="inline-flex items-center gap-2">
-                  <History className="size-4 text-ink-2" aria-hidden="true" />
-                  <span>บันทึกเหตุการณ์</span>
-                </span>
+                <span>ประวัติทั้งหมด</span>
                 <span className="rounded-full bg-paper-2 px-2 py-0.5 text-xs font-semibold text-ink-2 tabular-nums">
                   {g.log.length}
                 </span>
               </div>
-              <ul className="mt-3 max-h-72 space-y-1.5 overflow-y-auto border-t border-ink/15 pt-3 text-xs leading-relaxed text-ink-2 lg:max-h-96">
+              <ul className="mt-2.5 space-y-1.5 border-t border-ink/15 pt-2.5 text-xs leading-relaxed text-ink-2">
                 {g.log.map((line, i) => (
                   <li
                     key={i}
-                    className={cn(
-                      i === g.log.length - 1 && 'font-semibold text-ink'
-                    )}
+                    className={cn(i === g.log.length - 1 && 'font-bold text-ink')}
                   >
                     {line}
                   </li>
                 ))}
               </ul>
             </section>
+          </div>
 
+          {g.phase !== 'finished' && !isSpectator && (
+            <div className="border-t-2 border-ink/15 bg-paper-2 p-4">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setLogOpen(false);
+                  setAbandonOpen(true);
+                }}
+                className="meow-btn inline-flex min-h-10 w-full items-center justify-center gap-2 bg-paper-3 px-4 py-2 text-xs font-bold text-ink"
+              >
+                <Flag className="size-4 text-danger" aria-hidden="true" />
+                <span className="tabular-nums">
+                  โหวตยุติรอบนี้ ({room.votes.length})
+                </span>
+              </button>
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
+
+      <AlertDialog open={abandonOpen} onOpenChange={setAbandonOpen}>
+        <AlertDialogContent className="border-2 border-ink bg-paper text-ink shadow-(--shadow-lg)">
+          <AlertDialogHeader>
+            <AlertDialogTitle>โหวตยุติรอบนี้?</AlertDialogTitle>
+            <AlertDialogDescription className="text-ink-2">
+              ต้องมีผู้เล่นอย่างน้อย 2 คน
+              และผู้เล่นที่ออนไลน์ทุกคนกดเห็นด้วยจึงจะยุติรอบและกลับไปที่ล็อบบี้
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="meow-btn border-2 border-ink bg-paper-3 text-ink hover:bg-paper-2">
+              เล่นต่อ
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="meow-btn border-2 border-ink bg-coral font-bold text-ink hover:bg-coral-soft"
+              onClick={onAbandon}
+            >
+              โหวตยุติรอบ
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Main Single-Viewport Full Arena */}
+      <div className="mx-auto mt-3 max-w-5xl space-y-3">
+        {isSpectator && (
+          <section
+            aria-label="สถานะโหมดผู้ชม"
+            className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border-2 border-ink bg-lavender px-4 py-2.5 shadow-(--shadow-sm)"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-paper-3 text-ink">
+                <Eye className="size-4" aria-hidden="true" />
+              </span>
+              <div>
+                <b className="block text-sm font-extrabold text-ink">
+                  กำลังชมเกม (โหมดผู้ชม / Spectator)
+                </b>
+                <p className="text-xs text-ink-2">
+                  {g.phase === 'finished'
+                    ? 'รอบนี้จบแล้ว รอเจ้าของห้องกลับล็อบบี้เพื่อร่วมเล่นรอบถัดไป'
+                    : 'เห็นผู้เล่นทุกคนรอบวงและดูไพ่เพื่อนที่เปิดอนุญาตได้'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onLeave}
+              className="meow-btn inline-flex min-h-9 items-center gap-1.5 bg-paper-3 px-3 py-1.5 text-xs font-bold text-ink"
+            >
+              <LogOut className="size-3.5" aria-hidden="true" />
+              <span>ออกจากห้อง</span>
+            </button>
+          </section>
+        )}
+
+        {/* Active Turn Pill + Latest Event Ticker */}
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {g.phase !== 'finished' && (
+            <div
+              role="status"
+              aria-live="polite"
+              className={cn(
+                'inline-flex flex-wrap items-center justify-center gap-2 rounded-full border-2 border-ink px-3.5 py-1 text-xs font-extrabold shadow-(--shadow-sm) tabular-nums',
+                mine ? 'bg-mint text-ink' : 'bg-paper-3 text-ink'
+              )}
+            >
+              {isOpeningTurn && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-ink bg-amber px-2 py-0.5 text-[11px]">
+                  <Dices className="size-3" aria-hidden="true" />
+                  <span>สุ่มเริ่ม</span>
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'turn-dot-ping size-2 rounded-full',
+                    mine ? 'bg-mint-deep' : 'bg-coral'
+                  )}
+                />
+                <span>
+                  {mine ? 'ถึงตาคุณแล้ว' : `ตาของ ${currentPlayer?.name ?? ''}`}
+                </span>
+              </span>
+              <span className="rounded-full bg-paper-2 px-2 py-0.5 text-[11px] font-bold text-ink-2">
+                เหลือ {g.turnsOwed} เทิร์น
+              </span>
+            </div>
+          )}
+
+          {latestLog && (
+            <button
+              type="button"
+              onClick={() => {
+                setLogOpen(true);
+                setSeenLogCount(g.log.length);
+              }}
+              className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-ink/30 bg-paper-3 px-3 py-1 text-xs font-medium text-ink-2 hover:border-ink hover:text-ink"
+            >
+              <History className="size-3.5 shrink-0 text-ink-2" aria-hidden="true" />
+              <span className="max-w-72 truncate sm:max-w-sm">ล่าสุด: {latestLog}</span>
+            </button>
+          )}
+        </div>
+
+        {/* Mobile Opponent Strip (< md): avoids crowding 360px horizontally */}
+        <section
+          aria-label={isSpectator ? 'ผู้เล่นรอบวง' : 'เพื่อนร่วมวง'}
+          className="grid grid-cols-2 gap-2 md:hidden"
+        >
+          {ring.seats.map((slot) => {
+            const connected =
+              room.players.find((q) => q.id === slot.player.id)?.connected ?? false;
+            const isCurrent =
+              slot.player.id === g.currentPlayerId && g.phase !== 'finished';
+            const isNext = slot.queueIndex === 1 && g.phase !== 'finished';
+            const isTarget = g.pending?.targetId === slot.player.id;
+            return (
+              <div
+                key={slot.player.id}
+                className={cn(ring.seats.length === 1 && 'col-span-2 mx-auto w-full max-w-xs')}
+              >
+                <SeatPod
+                  player={slot.player}
+                  connected={connected}
+                  isHost={slot.player.id === room.host}
+                  isCurrent={isCurrent}
+                  isNext={isNext}
+                  isTarget={isTarget}
+                  turnsOwed={isCurrent ? g.turnsOwed : 1}
+                  compact
+                />
+              </div>
+            );
+          })}
+        </section>
+
+        {/* UNO-Style Circular Tabletop Arena */}
+        <div
+          className={cn(
+            'relative mx-auto w-full',
+            'md:px-24 md:pt-20 lg:px-28',
+            isSpectator ? 'md:pb-14' : 'md:pb-2'
+          )}
+        >
+          <div className="uno-oval-felt relative mx-auto flex min-h-[184px] w-full max-w-[660px] flex-col items-center justify-center px-4 py-4 md:h-[232px] lg:h-[246px]">
+            {/* Clockwise animated dashed turn track */}
+            <svg
+              viewBox="0 0 600 260"
+              className="pointer-events-none absolute inset-0 h-full w-full opacity-45"
+              aria-hidden="true"
+            >
+              <ellipse
+                cx="300"
+                cy="130"
+                rx="258"
+                ry="104"
+                fill="none"
+                stroke="var(--color-ink)"
+                strokeWidth="2.5"
+                className={cn(g.phase !== 'finished' && 'turn-ring-dash')}
+              />
+              {/* Clockwise directional chevrons */}
+              <polygon points="306,22 293,26 297,32" fill="var(--color-ink)" />
+              <polygon points="562,136 552,125 559,122" fill="var(--color-ink)" />
+              <polygon points="294,238 307,234 303,228" fill="var(--color-ink)" />
+              <polygon points="38,124 48,135 41,138" fill="var(--color-ink)" />
+            </svg>
+
+            {/* Rotating Active-Turn Beacon Arm orbiting between piles & seat pods */}
             {g.phase !== 'finished' && (
-              <div className="flex flex-wrap items-center gap-3">
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
+              <div
+                aria-hidden="true"
+                className="turn-beacon-arm pointer-events-none absolute inset-0 z-10 hidden items-center justify-center md:flex"
+                style={{ transform: `rotate(${pointerAngle}deg)` }}
+              >
+                <div className="relative h-[168px] w-1">
+                  <span
+                    className={cn(
+                      'absolute -top-2.5 left-1/2 flex size-6 -translate-x-1/2 items-center justify-center rounded-full border-2 border-ink shadow-(--shadow-sm)',
+                      mine ? 'bg-mint' : 'bg-amber'
+                    )}
+                  >
+                    <svg viewBox="0 0 12 12" className="size-3 fill-ink">
+                      <polygon points="6,1 11,10 6,8 1,10" />
+                    </svg>
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* Center Tabletop Content */}
+            {g.phase === 'finished' ? (
+              <div className="relative z-10 flex flex-col items-center gap-3 text-center sm:flex-row sm:gap-6">
+                <div className="rounded-2xl border-2 border-ink bg-amber p-1.5 shadow-(--shadow-card)">
+                  <CardArt type="winner" className="size-20 sm:size-24" />
+                </div>
+                <div className="space-y-2">
+                  <span className="inline-block rounded-full border-2 border-ink bg-mint px-3 py-0.5 text-xs font-bold text-ink">
+                    ผู้รอดชีวิตตัวสุดท้าย
+                  </span>
+                  <div className="flex items-center justify-center gap-2.5">
+                    <PlayerAvatar avatar={winner?.avatar} size="md" />
+                    <h2 className="text-2xl font-extrabold text-ink sm:text-3xl">
+                      {winner?.name ?? ''}
+                    </h2>
+                  </div>
+                  {room.host === me ? (
                     <button
                       type="button"
                       disabled={busy}
-                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-ink-2 hover:bg-paper-2 hover:text-ink"
+                      onClick={onReplay}
+                      className="meow-btn inline-flex min-h-10 items-center gap-2 bg-coral px-5 py-2 text-sm font-bold text-ink"
                     >
-                      <Flag className="size-4" aria-hidden="true" />
-                      <span className="tabular-nums">
-                        โหวตยุติรอบ ({room.votes.length})
-                      </span>
+                      <RotateCcw className="size-4" aria-hidden="true" />
+                      <span>กลับล็อบบี้ เล่นอีกครั้ง</span>
                     </button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent className="border-2 border-ink bg-paper text-ink shadow-(--shadow-lg)">
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>โหวตยุติรอบนี้?</AlertDialogTitle>
-                      <AlertDialogDescription className="text-ink-2">
-                        ต้องมีผู้เล่นอย่างน้อย 2 คน
-                        และผู้เล่นที่ออนไลน์ทุกคนกดเห็นด้วยจึงจะยุติรอบและกลับไปที่ล็อบบี้
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel className="meow-btn border-2 border-ink bg-paper-3 text-ink hover:bg-paper-2">
-                        เล่นต่อ
-                      </AlertDialogCancel>
-                      <AlertDialogAction
-                        className="meow-btn border-2 border-ink bg-coral font-bold text-ink hover:bg-coral-soft"
-                        onClick={onAbandon}
-                      >
-                        โหวตยุติรอบ
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+                  ) : (
+                    <p className="text-xs font-semibold text-ink-2">
+                      รอเจ้าของห้องกดเริ่มรอบใหม่
+                    </p>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="relative z-10 flex items-center gap-4 sm:gap-6">
+                <button
+                  type="button"
+                  className={cn(
+                    'deck-pile',
+                    mine && g.phase === 'turn' && 'deck-ready'
+                  )}
+                  disabled={busy || !mine || g.phase !== 'turn'}
+                  onClick={() => onAction({ type: 'draw' })}
+                >
+                  <CardArt type="back" />
+                  <b className="text-xs font-bold text-ink sm:text-sm">จั่วไพ่</b>
+                  <small className="text-[11px] text-ink-2 tabular-nums sm:text-xs">
+                    เหลือ {g.deckCount} ใบ
+                  </small>
+                </button>
+
+                <div className="discard-pile">
+                  <small className="text-[11px] text-ink-2 tabular-nums sm:text-xs">
+                    กองทิ้ง ({g.discard.length} ใบ)
+                  </small>
+                  <CardArt
+                    key={lastDiscard?.id ?? 'empty'}
+                    type={lastDiscard?.type ?? 'back'}
+                    className="discard-art"
+                  />
+                  <b className="text-xs font-bold text-ink sm:text-sm">
+                    {lastDiscard ? getCardMeta(lastDiscard.type).thai : 'ยังไม่มีไพ่'}
+                  </b>
+                </div>
               </div>
             )}
-          </aside>
+
+            {/* Desktop / Tablet Circular Seat Pods positioned around the oval */}
+            <div className="pointer-events-none absolute inset-0 hidden md:block">
+              {ring.seats.map((slot) => {
+                const connected =
+                  room.players.find((q) => q.id === slot.player.id)?.connected ?? false;
+                const isCurrent =
+                  slot.player.id === g.currentPlayerId && g.phase !== 'finished';
+                const isNext = slot.queueIndex === 1 && g.phase !== 'finished';
+                const isTarget = g.pending?.targetId === slot.player.id;
+                return (
+                  <div
+                    key={slot.player.id}
+                    className="pointer-events-auto absolute z-20 -translate-x-1/2 -translate-y-1/2"
+                    style={{ left: `${slot.xPct}%`, top: `${slot.yPct}%` }}
+                  >
+                    <SeatPod
+                      player={slot.player}
+                      connected={connected}
+                      isHost={slot.player.id === room.host}
+                      isCurrent={isCurrent}
+                      isNext={isNext}
+                      isTarget={isTarget}
+                      turnsOwed={isCurrent ? g.turnsOwed : 1}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
+
+        {/* Public target notice */}
+        {g.pending?.targetId && (
+          <section
+            className={cn(
+              'rounded-2xl border-2 border-ink bg-amber-soft px-4 py-3 break-words',
+              g.pending.targetId === me && 'border-[3px] bg-coral-soft'
+            )}
+            role="status"
+            aria-live="polite"
+          >
+            <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-ink">
+              <Crosshair className="size-4 text-danger" aria-hidden="true" />
+              <span>
+                {actorName} ใช้ {getActionLabel(g.pending.type)} ให้ {targetName}
+                {g.pending.targetId === me ? ' (คุณ)' : ''}
+              </span>
+              {g.phase === 'response' && (
+                <small className="text-xs font-medium text-ink-2">
+                  ·{' '}
+                  {g.pending.nopes % 2
+                    ? 'แอคชั่นกำลังถูก Nope ยกเลิก'
+                    : 'ใช้ Nope หรือกดผ่านในช่วงตอบโต้ได้'}
+                </small>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* Nope 15s response window */}
+        {g.phase === 'response' && g.pending && (
+          <ResponseBar
+            pending={g.pending}
+            me={me}
+            alive={Boolean(mePlayer?.alive)}
+            isSpectator={isSpectator}
+            nopeCards={g.hand.filter((c) => c.type === 'nope')}
+            busy={busy}
+            onAction={onAction}
+          />
+        )}
+
+        {/* Private action prompts */}
+        {g.privatePrompt?.type === 'pair_shuffle' && (
+          <section className="flex flex-wrap items-center gap-3 rounded-2xl border-2 border-ink bg-mint p-4 shadow-(--shadow-card)">
+            <b className="flex-1 text-sm font-bold text-ink">
+              เพื่อนลง Pair ใส่คุณ สับตำแหน่งไพ่ก่อนให้เลือกได้
+            </b>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onAction({ type: 'pair_shuffle' })}
+              className="meow-btn inline-flex min-h-10 items-center gap-2 bg-paper-3 px-4 py-2 text-sm font-bold text-ink"
+            >
+              <Shuffle
+                className={cn('size-4', motion === 'shuffle' && 'animate-spin')}
+                aria-hidden="true"
+              />
+              <span>สับตำแหน่งไพ่</span>
+              {shuffleTick > 0 && (
+                <span className="rounded-full bg-amber px-2 py-0.5 text-xs font-bold tabular-nums">
+                  {shuffleTick}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onAction({ type: 'pair_ready' })}
+              className="meow-btn inline-flex min-h-10 items-center gap-2 bg-coral px-4 py-2 text-sm font-bold text-ink"
+            >
+              <Check className="size-4" aria-hidden="true" />
+              <span>พร้อม ให้เพื่อนเลือก</span>
+            </button>
+          </section>
+        )}
+
+        {g.privatePrompt?.type === 'pair_pick' && (
+          <PairPicker
+            count={g.privatePrompt.count}
+            busy={busy}
+            onPick={(pos) => onAction({ type: 'pair_pick', position: pos })}
+          />
+        )}
+
+        {['pair_shuffle', 'pair_pick'].includes(g.phase) && !g.privatePrompt && (
+          <p className="py-2 text-center text-sm font-medium text-ink-2">
+            {g.phase === 'pair_shuffle'
+              ? 'รอเป้าหมายสับไพ่และกดพร้อม'
+              : 'รอคนลง Pair เลือกไพ่คว่ำ'}
+          </p>
+        )}
+
+        {g.privatePrompt &&
+          (g.privatePrompt.type === 'future' ||
+            g.privatePrompt.type === 'alter_future') && (
+            <FutureViewer
+              cards={g.privatePrompt.cards}
+              busy={busy}
+              reorder={g.privatePrompt.type === 'alter_future'}
+              onDone={(order) =>
+                onAction(
+                  g.privatePrompt?.type === 'alter_future'
+                    ? { type: 'confirm_future_order', order }
+                    : { type: 'close_future' }
+                )
+              }
+              render={(card) => <CardFace card={card} compact />}
+            />
+          )}
+
+        {g.privatePrompt?.type === 'insert' && (
+          <InsertPrompt
+            deckCount={g.deckCount}
+            position={position}
+            onPositionChange={onPositionChange}
+            busy={busy}
+            onInsert={(pos) => onAction({ type: 'insert', position: pos })}
+          />
+        )}
+
+        {g.privatePrompt?.type === 'favor' && (
+          <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-ink bg-mint p-4 shadow-(--shadow-card)">
+            <b className="text-sm font-bold text-ink">
+              เลือกไพ่จากมือ 1 ใบเพื่อให้เพื่อน
+            </b>
+            <button
+              type="button"
+              disabled={busy || selected.length !== 1}
+              onClick={() => onAction({ type: 'give', cardId: selected[0] })}
+              className="meow-btn min-h-10 bg-coral px-5 py-2 text-sm font-bold text-ink"
+            >
+              ให้ไพ่ที่เลือก
+            </button>
+          </section>
+        )}
+
+        {!g.privatePrompt &&
+          ['future', 'alter_future', 'insert', 'favor'].includes(g.phase) && (
+            <p className="py-2 text-center text-sm font-medium text-ink-2">
+              รอเพื่อนเลือก ({getActionLabel(g.phase)})
+            </p>
+          )}
+
+        {/* Bottom Player Dock (6 o'clock seat) OR Spectator Peek Zone */}
+        <section
+          id="my-hand"
+          aria-label={isSpectator ? 'ข้อมูลผู้ชมและการดูไพ่' : 'ฝั่งของคุณ'}
+          className={cn(
+            'rounded-3xl border-2 border-ink bg-paper-2 p-3 shadow-(--shadow-card) sm:p-4',
+            mine &&
+              g.phase !== 'finished' &&
+              'my-turn-dock border-mint-deep outline-2 outline-offset-2 outline-mint-deep',
+            myIsTarget && 'border-danger'
+          )}
+        >
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2.5 border-b border-ink/15 pb-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <PlayerAvatar
+                avatar={isSpectator ? meSpectator?.avatar : mePlayer?.avatar}
+                size="sm"
+              />
+              <div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs font-extrabold text-ink-2">
+                    {isSpectator ? 'ผู้ชม (Spectator)' : 'ฝั่งของคุณ'}
+                  </span>
+                  <b className="text-sm font-extrabold text-ink sm:text-base">
+                    {isSpectator ? (meSpectator?.name ?? '') : (mePlayer?.name ?? '')}
+                  </b>
+                  {!isSpectator && me === room.host && (
+                    <Crown
+                      className="size-3.5 shrink-0 text-ink-2"
+                      aria-label="เจ้าของห้อง"
+                    />
+                  )}
+                  {mePlayer?.alive && g.phase !== 'finished' && myQueuePos >= 0 && (
+                    <span
+                      className={cn(
+                        'rounded-full border px-2 py-0.5 text-[11px] font-bold',
+                        myQueuePos === 0
+                          ? 'border-mint-deep bg-mint text-ink'
+                          : myQueuePos === 1
+                            ? 'border-ink/35 bg-amber-soft text-ink'
+                            : 'border-ink/20 bg-paper-3 text-ink-2'
+                      )}
+                    >
+                      {myQueuePos === 0
+                        ? 'กำลังเล่น'
+                        : myQueuePos === 1
+                          ? 'ถัดไป'
+                          : `คิว ${myQueuePos + 1}`}
+                    </span>
+                  )}
+                  {isSpectator ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-ink bg-lavender px-2 py-0.5 text-[11px] font-bold text-ink">
+                      <Eye className="size-3" aria-hidden="true" />
+                      <span>โหมดผู้ชม</span>
+                    </span>
+                  ) : (
+                    !mePlayer?.alive && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-danger bg-coral-soft px-2 py-0.5 text-[11px] font-bold text-danger">
+                        <Skull className="size-3" aria-hidden="true" />
+                        <span>ระเบิดแล้ว</span>
+                      </span>
+                    )
+                  )}
+                  {myIsTarget && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-danger bg-coral-soft px-2 py-0.5 text-[11px] font-bold text-danger">
+                      <Crosshair className="size-3" aria-hidden="true" />
+                      <span>เป้าหมาย</span>
+                    </span>
+                  )}
+                </div>
+                {mePlayer?.alive && (
+                  <p className="text-[11px] text-ink-2 tabular-nums">
+                    ไพ่ในมือ {g.hand.length} ใบ (แตะไพ่เพื่อดูคำอธิบาย)
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {mePlayer?.alive && g.phase !== 'finished' && (
+              <button
+                type="button"
+                disabled={busy}
+                aria-pressed={Boolean(g.deadPeekAllowed)}
+                onClick={() =>
+                  onAction({
+                    type: 'set_dead_peek',
+                    allow: !g.deadPeekAllowed,
+                  })
+                }
+                className={cn(
+                  'meow-btn inline-flex min-h-9 items-center gap-1.5 px-3 py-1 text-xs font-bold text-ink',
+                  g.deadPeekAllowed ? 'bg-mint' : 'bg-paper-3'
+                )}
+              >
+                {g.deadPeekAllowed ? (
+                  <Eye className="size-3.5 text-mint-deep" aria-hidden="true" />
+                ) : (
+                  <EyeOff className="size-3.5 text-ink-2" aria-hidden="true" />
+                )}
+                <span>
+                  {g.deadPeekAllowed
+                    ? 'ผู้ชม/คนตายดูไพ่ได้: เปิด'
+                    : 'ผู้ชม/คนตายดูไพ่ได้: ปิด'}
+                </span>
+              </button>
+            )}
+          </div>
+
+          {mePlayer?.alive ? (
+            <>
+              <CardHand
+                key={`${room.code}:${me}`}
+                orderKey={`meowbomb-hand-order:${room.code}:${me}`}
+                cardLabel={(c) => getCardMeta(c.type).thai}
+                arrivals={arrivals}
+                cards={g.hand}
+                mine={mine}
+                phase={g.phase}
+                favor={g.privatePrompt?.type === 'favor'}
+                combo={combo}
+                onComboChange={setCombo}
+                shuffleTick={shuffleTick}
+                selected={selected}
+                onSelect={onSelect}
+                busy={busy}
+                compact
+                onConfirm={(card) => {
+                  if (g.phase === 'response' && card.type === 'nope') {
+                    onAction({ type: 'nope', cardId: card.id });
+                    return;
+                  }
+                  if (g.privatePrompt?.type === 'favor') {
+                    onAction({ type: 'give', cardId: card.id });
+                    return;
+                  }
+                  if (!mine || g.phase !== 'turn') {
+                    onError('ยังไม่ถึงตา ใช้ได้เฉพาะ Nope ในช่วงตอบโต้');
+                    return;
+                  }
+                  if (['bomb', 'defuse', 'nope'].includes(card.type)) {
+                    onError('ใบนี้ใช้เป็นแอคชั่นเดี่ยวและใช้คอมโบไม่ได้');
+                    return;
+                  }
+                  if (card.type.startsWith('cat')) {
+                    onError('ไพ่แมวใช้เดี่ยวไม่ได้ กด “เลือกเพิ่มเป็นคอมโบ” เพื่อเลือก 2 หรือ 3 ใบ');
+                    return;
+                  }
+                  if (
+                    ['favor', 'targeted_attack'].includes(card.type) &&
+                    !effectiveTarget
+                  ) {
+                    onError('เลือกเพื่อนเป้าหมายด้านล่าง แล้วแตะการ์ดซ้ำเพื่อเล่น');
+                    return;
+                  }
+                  onAction({
+                    type: 'play',
+                    cardIds: [card.id],
+                    targetId: effectiveTarget || undefined,
+                  });
+                }}
+                render={(card) => <CardFace card={card} compact />}
+              />
+
+              {/* Selected cards / combo action bar */}
+              {chosen.length > 0 && (
+                <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border-2 border-ink bg-paper-3 p-3.5 shadow-(--shadow-card)">
+                  <div className="inline-flex items-center gap-2 font-bold text-ink">
+                    <Layers className="size-4 text-coral" aria-hidden="true" />
+                    <span>
+                      {chosen.length > 1
+                        ? `คอมโบ ${chosen.length} ใบ`
+                        : getCardMeta(chosen[0].type).thai}
+                    </span>
+                  </div>
+
+                  {singleCard && hasComboPartner && !combo && mine && g.phase === 'turn' && (
+                    <button
+                      type="button"
+                      onClick={() => setCombo(true)}
+                      className="meow-btn min-h-10 bg-amber px-3.5 py-1.5 text-xs font-bold text-ink"
+                    >
+                      เลือกเพิ่มเป็นคอมโบ
+                    </button>
+                  )}
+
+                  {singleBlocked && (
+                    <span className="text-xs font-semibold text-ink-2">
+                      {hasComboPartner
+                        ? 'ใบนี้ใช้เดี่ยวไม่ได้ แตะไพ่แมวชื่อเดียวกันเพิ่มเป็น 2 ถึง 3 ใบ'
+                        : 'ใบนี้ใช้เดี่ยวไม่ได้'}
+                    </span>
+                  )}
+
+                  {invalidCombo && (
+                    <span className="text-xs font-semibold text-danger">
+                      คอมโบ 2–3 ใบใช้ได้เฉพาะไพ่แมวที่ไม่มีแอคชั่นชื่อเดียวกัน (หรือ Attack คู่ Targeted Attack)
+                    </span>
+                  )}
+
+                  {needsTarget && (
+                    <Select value={effectiveTarget} onValueChange={onTargetChange}>
+                      <SelectTrigger
+                        aria-label="เลือกเป้าหมาย"
+                        className="min-h-10 min-w-44 border-2 border-ink bg-paper text-sm font-semibold text-ink"
+                      >
+                        <SelectValue placeholder="เลือกเพื่อนเป้าหมาย" />
+                      </SelectTrigger>
+                      <SelectContent className="z-[80] border-2 border-ink bg-paper-3 text-ink">
+                        {livingTargets.map((p) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {p.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+
+                  {chosen.length === 3 && (
+                    <Select
+                      value={request}
+                      onValueChange={(val) => onRequestChange(val as CardType)}
+                    >
+                      <SelectTrigger
+                        aria-label="ขอไพ่ชนิด"
+                        className="min-h-10 min-w-44 border-2 border-ink bg-paper text-sm font-semibold text-ink"
+                      >
+                        <SelectValue placeholder="เลือกชนิดไพ่ที่ขอ" />
+                      </SelectTrigger>
+                      <SelectContent className="z-[80] border-2 border-ink bg-paper-3 text-ink">
+                        {CARD_TYPES.map((t) => (
+                          <SelectItem key={t} value={t}>
+                            {getCardMeta(t).thai}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+
+                  <div className="ml-auto flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={!canPlaySelection}
+                      onClick={() =>
+                        onAction({
+                          type: 'play',
+                          cardIds: selected,
+                          targetId: effectiveTarget || undefined,
+                          requestedType: request,
+                        })
+                      }
+                      className="meow-btn min-h-10 bg-coral px-5 py-1.5 text-sm font-bold text-ink"
+                    >
+                      เล่นไพ่
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCombo(false);
+                        onSelect([]);
+                      }}
+                      className="inline-flex min-h-10 items-center gap-1 rounded-xl px-3 py-1.5 text-sm font-semibold text-ink-2 hover:bg-paper-2 hover:text-ink"
+                    >
+                      <X className="size-4" aria-hidden="true" />
+                      <span>ยกเลิก</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <div
+              aria-label="โหมดผู้ชมสำหรับดูไพ่ที่ได้รับอนุญาต"
+              className="space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-2">
+                  <Eye className="size-4 text-ink" aria-hidden="true" />
+                  <h3 className="text-base font-bold text-ink">
+                    โหมดผู้ชม (ดูไพ่เพื่อนที่อนุญาต)
+                  </h3>
+                </div>
+                <span className="text-xs font-medium text-ink-2 tabular-nums">
+                  เปิดให้ดู {g.spectateHands?.length ?? 0} คน
+                </span>
+              </div>
+
+              {!g.spectateHands || g.spectateHands.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-ink/35 bg-paper-3 px-4 py-5 text-center text-sm text-ink-2">
+                  <p>ยังไม่มีผู้เล่นที่ยังมีชีวิตเปิดให้ผู้ชมและคนตายดูไพ่</p>
+                  {isSpectator && (
+                    <p className="mt-1 text-xs">
+                      ผู้เล่นที่ยังมีชีวิตสามารถกดปุ่ม “ผู้ชม/คนตายดูไพ่ได้” เพื่อแชร์ไพ่ให้ดูได้
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {g.spectateHands.map((entry) => (
+                    <div
+                      key={entry.playerId}
+                      className="rounded-2xl border-2 border-ink bg-paper-3 p-3.5"
+                    >
+                      <div className="mb-2.5 flex items-center gap-2">
+                        <PlayerAvatar avatar={entry.avatar} size="sm" />
+                        <b className="text-sm font-bold text-ink">{entry.name}</b>
+                        <span className="rounded-full border border-ink/25 bg-paper-2 px-2 py-0.5 text-xs font-semibold text-ink-2 tabular-nums">
+                          {entry.cards.length} ใบ
+                        </span>
+                      </div>
+                      <div className="flex gap-2 overflow-x-auto pb-1.5">
+                        {entry.cards.map((card) => {
+                          const meta = getCardMeta(card.type);
+                          return (
+                            <div
+                              key={card.id}
+                              className={cn(
+                                'play-card w-28 shrink-0 p-2',
+                                meta.tone !== 'neutral' && `tone-${meta.tone}`
+                              )}
+                            >
+                              <CardFace card={card} compact />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
       </div>
     </section>
   );

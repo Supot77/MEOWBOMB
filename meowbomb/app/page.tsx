@@ -32,6 +32,7 @@ export default function Page() {
   const [motion, setMotion] = useState<'draw' | 'play' | 'shuffle' | null>(null);
   const [shuffleTick, setShuffleTick] = useState(0);
   const [actionNotice, setActionNotice] = useState('');
+  const [roomFull, setRoomFull] = useState(false);
 
   const turnKey = s?.game
     ? `${s.game.currentPlayerId}:${s.game.privatePrompt?.type ?? ''}:${s.game.turnsOwed}`
@@ -144,6 +145,7 @@ export default function Page() {
             }
           }
           setS(nextState);
+          setRoomFull(false);
           if (nextState.token) {
             setToken(nextState.token);
             sessionStorage.setItem(
@@ -166,22 +168,37 @@ export default function Page() {
           setS(null);
           setToken('');
           setSelected([]);
+          setRoomFull(false);
           sessionStorage.removeItem('meowbomb');
           setError(data.error ?? 'ห้องไม่อยู่แล้ว');
           return;
         }
 
         if (!res.ok) {
+          if (data.errorCode === 'ROOM_FULL') {
+            setRoomFull(true);
+          }
           throw new Error(data.error ?? 'คำสั่งไม่สำเร็จ');
         }
 
-        if (op === 'action' && actionInput?.type === 'pass') {
+        if (op === 'join' && data.isSpectator) {
+          setActionNotice(
+            data.game
+              ? 'เข้าชมเกมในโหมด Spectator แล้ว'
+              : 'เข้าร่วมในโหมด Spectator แล้ว'
+          );
+        } else if (op === 'action' && actionInput?.type === 'pass') {
           setActionNotice('กดผ่านสำเร็จ');
         }
-        if (!silent) setError('');
+        if (!silent) {
+          setError('');
+          setRoomFull(false);
+        }
         if (op === 'leave') {
           setS(null);
           setToken('');
+          setSelected([]);
+          setRoomFull(false);
           sessionStorage.removeItem('meowbomb');
         }
         return data;
@@ -290,21 +307,27 @@ export default function Page() {
   };
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-[1440px] flex-col px-[5%]">
-      <header className="flex items-center justify-between gap-4 border-b-2 border-ink py-5 sm:py-6">
+    <main className="mx-auto flex min-h-dvh max-w-[1440px] flex-col px-[4%] sm:px-[5%]">
+      <header
+        className={`flex items-center justify-between gap-4 border-b-2 border-ink ${
+          s?.game ? 'py-2.5 sm:py-3' : 'py-5 sm:py-6'
+        }`}
+      >
         <Link href="/" className="group inline-block no-underline">
           <span className="block font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
             MEOW<span className="text-accent-deep">BOMB</span>
           </span>
-          <small className="block text-xs font-medium text-ink-2">
-            เกมเหมียวระเบิด 2 ถึง 5 คน
-          </small>
+          {!s?.game && (
+            <small className="block text-xs font-medium text-ink-2">
+              เกมเหมียวระเบิด 2 ถึง 5 คน
+            </small>
+          )}
         </Link>
 
         <button
           type="button"
           onClick={() => setHelp(true)}
-          className="meow-btn inline-flex min-h-11 items-center gap-2 bg-paper-3 px-4 py-2 text-sm font-semibold text-ink"
+          className="meow-btn inline-flex min-h-10 items-center gap-2 bg-paper-3 px-3.5 py-1.5 text-sm font-semibold text-ink sm:min-h-11 sm:px-4 sm:py-2"
         >
           <BookOpen className="size-4" aria-hidden="true" />
           <span>วิธีเล่น</span>
@@ -350,12 +373,19 @@ export default function Page() {
             name={name}
             onNameChange={setName}
             code={code}
-            onCodeChange={setCode}
+            onCodeChange={(nextCode) => {
+              setCode(nextCode);
+              setRoomFull(false);
+            }}
             avatar={avatar}
             onAvatarChange={setAvatar}
             busy={busy}
+            roomFull={roomFull}
             onCreate={() => void api('create', { name: name.trim(), avatar })}
             onJoin={() => void api('join', { name: name.trim(), code, avatar })}
+            onSpectate={() =>
+              void api('join', { name: name.trim(), code, avatar, spectate: true })
+            }
           />
         ) : !s.game ? (
           <LobbyScreen
@@ -363,6 +393,8 @@ export default function Page() {
             busy={busy}
             onReady={(ready) => void api('ready', { ready })}
             onStart={() => void api('start')}
+            onTakeSeat={() => void api('take_seat')}
+            onToSpectator={() => void api('to_spectator')}
             onLeave={() => void api('leave')}
             onCloseRoom={() => void api('close')}
           />
@@ -384,13 +416,18 @@ export default function Page() {
             onAction={sendAction}
             onReplay={() => void api('replay')}
             onAbandon={() => void api('abandon')}
+            onLeave={() => void api('leave')}
             onCloseRoom={() => void api('close')}
             onError={setError}
           />
         )}
       </div>
 
-      <footer className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t-2 border-ink py-6 text-xs text-ink-2">
+      <footer
+        className={`flex flex-wrap items-center justify-between gap-4 border-t-2 border-ink text-xs text-ink-2 ${
+          s?.game ? 'mt-2 py-3' : 'mt-8 py-6'
+        }`}
+      >
         <span className="font-display text-sm font-bold text-ink">
           MEOWBOMB
         </span>

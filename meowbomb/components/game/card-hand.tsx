@@ -39,6 +39,7 @@ type Props = {
   combo?: boolean;
   onComboChange?: (combo: boolean) => void;
   shuffleTick?: number;
+  compact?: boolean;
 };
 
 function readSavedOrder(orderKey?: string): string[] {
@@ -71,6 +72,7 @@ export default function CardHand({
   combo: controlledCombo,
   onComboChange,
   shuffleTick = 0,
+  compact = false,
 }: Props) {
   const active = mine || favor;
   const [prevActive, setPrevActive] = useState(active);
@@ -195,7 +197,7 @@ export default function CardHand({
 
   return (
     <section
-      className={cn('hand-dock', open ? 'is-open' : 'is-closed')}
+      className={cn('hand-dock', open ? 'is-open' : 'is-closed', compact && 'is-compact')}
       aria-label="ไพ่ในมือ"
     >
       <div className="flex flex-wrap items-center justify-center gap-3 p-1">
@@ -329,7 +331,7 @@ export default function CardHand({
         {!open
           ? 'แตะเพื่อเปิดดูไพ่ได้ทุกเวลา'
           : combo
-            ? 'เลือกไพ่ชื่อเดียวกัน 2 ถึง 3 ใบ หรือ Attack คู่กับล็อกเป้า และลากดูต่อได้'
+            ? 'เลือกไพ่แมวชื่อเดียวกัน 2 ถึง 3 ใบ หรือ Attack คู่ล็อกเป้า และลากดูต่อได้'
             : !mine && !favor
               ? 'ดูไพ่ได้ เล่น Nope ได้เมื่อมีช่วงตอบโต้'
               : 'ลากซ้ายขวาเพื่อดูไพ่ แตะเพื่อยกขึ้น แตะซ้ำเพื่อเล่น'}

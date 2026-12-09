@@ -8,6 +8,13 @@ export type RoomPlayer = {
   connected: boolean;
 };
 
+export type RoomSpectator = {
+  id: string;
+  name: string;
+  avatar: string;
+  connected: boolean;
+};
+
 export type PublicPlayer = {
   id: string;
   name: string;
@@ -41,6 +48,13 @@ export type SpectatedHand = {
   cards: Card[];
 };
 
+export type ReceivedCardCue = {
+  id: string;
+  source: "favor" | "pair" | "triple";
+  fromName: string;
+  card: Card;
+};
+
 export type GameView = {
   phase:
     | "turn"
@@ -63,6 +77,7 @@ export type GameView = {
   log: string[];
   deadPeekAllowed?: boolean;
   spectateHands?: SpectatedHand[];
+  receivedCard?: ReceivedCardCue | null;
   privatePrompt: PrivatePrompt | null;
 };
 
@@ -72,7 +87,9 @@ export type RoomState = {
   revision: number;
   host: string;
   playerId: string;
+  isSpectator?: boolean;
   players: RoomPlayer[];
+  spectators?: RoomSpectator[];
   game: GameView | null;
   votes: string[];
   token?: string;

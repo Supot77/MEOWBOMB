@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { LogIn, Plus, ShieldCheck } from 'lucide-react';
+import { Eye, LogIn, Plus, ShieldCheck } from 'lucide-react';
 import { AVATAR_CHOICES, getCardMeta } from '../../lib/card-catalog';
 import { cn } from '../../lib/utils';
 import { Input } from '../ui/input';
@@ -23,8 +23,10 @@ export default function LandingScreen({
   avatar,
   onAvatarChange,
   busy,
+  roomFull = false,
   onCreate,
   onJoin,
+  onSpectate,
 }: {
   name: string;
   onNameChange: (value: string) => void;
@@ -33,8 +35,10 @@ export default function LandingScreen({
   avatar: string;
   onAvatarChange: (value: string) => void;
   busy: boolean;
+  roomFull?: boolean;
   onCreate: () => void;
   onJoin: () => void;
+  onSpectate: () => void;
 }) {
   const [nameTouched, setNameTouched] = useState(false);
   const [codeTouched, setCodeTouched] = useState(false);
@@ -56,7 +60,7 @@ export default function LandingScreen({
     onCreate();
   }
 
-  function handleJoin() {
+  function handleJoin(spectateOnly = false) {
     setNameTouched(true);
     setCodeTouched(true);
     if (!trimmedName) {
@@ -67,7 +71,11 @@ export default function LandingScreen({
       codeRef.current?.focus();
       return;
     }
-    onJoin();
+    if (spectateOnly) {
+      onSpectate();
+    } else {
+      onJoin();
+    }
   }
 
   return (
@@ -274,15 +282,38 @@ export default function LandingScreen({
             </p>
           </div>
 
-          <button
-            type="button"
-            disabled={busy}
-            onClick={handleJoin}
-            className="meow-btn flex min-h-12 w-full items-center justify-between bg-paper-3 px-5 py-3 text-base font-bold text-ink"
-          >
-            <span>เข้าร่วมวง</span>
-            <LogIn className="size-5" aria-hidden="true" />
-          </button>
+          <div className="space-y-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => handleJoin(false)}
+              className="meow-btn flex min-h-12 w-full items-center justify-between bg-paper-3 px-5 py-3 text-base font-bold text-ink"
+            >
+              <span>เข้าร่วมวง</span>
+              <LogIn className="size-5" aria-hidden="true" />
+            </button>
+            <p className="flex items-center gap-1.5 text-xs text-ink-2">
+              <Eye className="size-3.5 shrink-0 text-ink-2" aria-hidden="true" />
+              <span>หากเพื่อนกำลังเล่นอยู่ ระบบจะพาเข้าชมเกม (Spectator) ให้อัตโนมัติ</span>
+            </p>
+          </div>
+
+          {roomFull && (
+            <div className="space-y-2.5 rounded-2xl border-2 border-ink bg-lavender p-3.5 shadow-(--shadow-sm)">
+              <p className="text-xs font-semibold text-ink">
+                ที่นั่งเล่นครบ 5 คนแล้ว แต่ยังสามารถเข้าไปดูเพื่อนเล่นในโหมดผู้ชมได้
+              </p>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleJoin(true)}
+                className="meow-btn flex min-h-11 w-full items-center justify-between bg-paper-3 px-4 py-2 text-sm font-bold text-ink"
+              >
+                <span>เข้าชมแบบผู้ชม (Spectator)</span>
+                <Eye className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
 
           <p className="flex items-center justify-center gap-1.5 text-center text-xs text-ink-2">
             <ShieldCheck className="size-4 text-mint-deep" aria-hidden="true" />

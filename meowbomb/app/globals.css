@@ -411,6 +411,39 @@
   border-radius: 8px;
 }
 
+.hand-dock.is-compact {
+  margin-top: var(--space-2xs);
+}
+
+.hand-dock.is-compact .hand-stage {
+  height: 224px;
+}
+
+.hand-dock.is-compact.is-closed .hand-stage {
+  height: 100px;
+}
+
+.hand-dock.is-compact .fan-card.play-card {
+  top: 20px;
+  width: 136px;
+  min-height: 196px;
+  padding: 8px;
+  gap: 3px;
+}
+
+.hand-dock.is-compact.is-closed .fan-card.play-card {
+  top: 6px;
+}
+
+.hand-dock.is-compact .play-card .card-art {
+  width: 82px;
+}
+
+.hand-dock.is-compact .fan-card.play-card.selected,
+.hand-dock.is-compact .fan-card.play-card:focus-visible {
+  transform: translate(calc(-50% + var(--fan-x)), -20px) rotate(0deg) scale(1.05);
+}
+
 .play-card.tone-danger {
   background-color: var(--color-coral-soft);
 }
@@ -764,6 +797,17 @@
   .play-card .card-art {
     width: 116px;
   }
+  .hand-dock.is-compact .hand-stage {
+    height: 238px;
+  }
+  .hand-dock.is-compact .fan-card.play-card {
+    top: 24px;
+    width: 134px;
+    min-height: 198px;
+  }
+  .hand-dock.is-compact .play-card .card-art {
+    width: 84px;
+  }
 }
 
 @media (max-width: 480px) {
@@ -783,6 +827,181 @@
   }
 }
 
+/* UNO-style circular board & turn animations */
+.uno-oval-felt {
+  background-color: var(--color-paper-2);
+  border: 2px solid var(--color-ink);
+  border-radius: 999px;
+  background-image: radial-gradient(var(--color-felt-dot) 1.5px, transparent 1.5px);
+  background-size: 16px 16px;
+  box-shadow: var(--shadow-card);
+}
+
+.uno-oval-felt .deck-pile,
+.uno-oval-felt .discard-pile {
+  width: 112px;
+  min-height: 144px;
+  padding: 8px;
+}
+
+.uno-oval-felt .deck-pile .card-art,
+.uno-oval-felt .discard-pile .card-art {
+  width: 70px;
+}
+
+.turn-ring-dash {
+  stroke-dasharray: 9 8;
+  animation: ring-flow 16s linear infinite;
+}
+
+.turn-beacon-arm {
+  transition: transform 520ms var(--ease-out);
+}
+
+.seat-pod {
+  transition:
+    transform var(--dur-short) var(--ease-out),
+    background-color var(--dur-short) var(--ease-out),
+    border-color var(--dur-short) var(--ease-out),
+    box-shadow var(--dur-short) var(--ease-out);
+}
+
+.seat-pod-active {
+  animation: seat-turn-pulse 1.8s ease-in-out infinite;
+}
+
+.seat-pod-target {
+  animation: seat-target-pulse 1.4s ease-in-out infinite;
+}
+
+.my-turn-dock {
+  animation: dock-turn-pulse 2.1s ease-in-out infinite;
+}
+
+.deck-pile.deck-ready:not(:disabled) {
+  animation: deck-invite 2.2s ease-in-out infinite;
+}
+
+.turn-dot-ping {
+  animation: dot-ping 1.4s ease-in-out infinite;
+}
+
+@keyframes ring-flow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -136;
+  }
+}
+
+@keyframes seat-turn-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 3px var(--color-mint-halo), 3px 3px 0 var(--color-ink);
+  }
+  50% {
+    box-shadow: 0 0 0 7px var(--color-mint-halo), 3px 3px 0 var(--color-ink);
+  }
+}
+
+@keyframes seat-target-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px oklch(52.5% 0.178 26 / 0.25), 3px 3px 0 var(--color-danger);
+  }
+  50% {
+    box-shadow: 0 0 0 6px oklch(52.5% 0.178 26 / 0.4), 3px 3px 0 var(--color-danger);
+  }
+}
+
+@keyframes dock-turn-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 3px var(--color-mint-halo), var(--shadow-card);
+  }
+  50% {
+    box-shadow: 0 0 0 6px var(--color-mint-halo), var(--shadow-card);
+  }
+}
+
+@keyframes deck-invite {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes dot-ping {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 0.65;
+  }
+}
+
+.target-alert-pop {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 208;
+  width: min(390px, 92vw);
+  border: 3px solid var(--color-ink);
+  border-radius: var(--radius-panel);
+  background-color: var(--color-coral-soft);
+  color: var(--color-ink);
+  padding: var(--space-md);
+  box-shadow: var(--shadow-lg);
+  animation: card-gain-enter 320ms var(--ease-out);
+}
+
+.target-alert-progress {
+  animation: card-gain-shrink 5.5s linear forwards;
+}
+
+.card-gain-pop {
+  position: fixed;
+  top: var(--space-md);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 205;
+  width: min(370px, 92vw);
+  border: 2px solid var(--color-ink);
+  border-radius: var(--radius-panel);
+  background-color: var(--color-paper-3);
+  color: var(--color-ink);
+  padding: var(--space-md);
+  box-shadow: var(--shadow-lg);
+  animation: card-gain-enter 340ms var(--ease-out);
+}
+
+.card-gain-progress {
+  animation: card-gain-shrink 4.5s linear forwards;
+}
+
+@keyframes card-gain-enter {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -18px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes card-gain-shrink {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -794,5 +1013,17 @@
   }
   .explosion-cloud {
     display: none;
+  }
+  .turn-ring-dash,
+  .seat-pod-active,
+  .seat-pod-target,
+  .my-turn-dock,
+  .deck-pile.deck-ready,
+  .turn-dot-ping,
+  .target-alert-pop,
+  .target-alert-progress,
+  .card-gain-pop,
+  .card-gain-progress {
+    animation: none !important;
   }
 }

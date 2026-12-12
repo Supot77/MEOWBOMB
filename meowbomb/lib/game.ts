@@ -54,6 +54,7 @@ export function command(game:Game,id:string,input:Input,now=Date.now()):Game{
    if(isTurnOwner&&!actionNoped)throw Error('เจ้าของตาไม่สามารถกดผ่านช่วงตอบโต้ได้');
    if(!hasNope)throw Error('กดผ่านได้เฉพาะผู้เล่นที่มีไพ่ Nope เท่านั้น');
    if(!p.passes.includes(id))p.passes.push(id);
+   if(isTurnOwner&&actionNoped){resolve(g);return g;}
    const responders=g.players.filter(pl=>{
     if(!pl.alive)return false;
     const plTurnOwner=pl.id===g.currentPlayerId||pl.id===p.actorId;

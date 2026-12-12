@@ -5,7 +5,7 @@ export type Card = {id:string;type:CardType};
 export type Player = {id:string;name:string;avatar:string;alive:boolean};
 export type Input = {type:string;cardIds?:string[];cardId?:string;targetId?:string;requestedType?:CardType;position?:number;order?:number[];allow?:boolean};
 export type Pending = {actorId:string;type:string;targetId?:string;requestedType?:CardType;deadline:number;nopes:number;passes:string[];attackTurns?:number};
-export type CardTransfer = {id:string;toId:string;fromId:string;source:'favor'|'pair'|'triple';card:Card};
+export type CardTransfer = {id:string;toId:string;fromId?:string;source:'favor'|'pair'|'triple'|'draw'|'draw_bottom';card:Card};
 export type Game = {players:Player[];hands:Record<string,Card[]>;deck:Card[];discard:Card[];removed:Card[];currentPlayerId:string;turnsOwed:number;attacked:boolean;phase:'turn'|'response'|'favor'|'future'|'insert'|'finished'|'pair_shuffle'|'pair_pick'|'alter_future';pending:Pending|null;future:Card[];bomb:Card|null;winnerId:string|null;log:string[];deadPeekAllowed?:Record<string,boolean>;lastTransfer?:CardTransfer|null};
 const counts = [4,6,4,4,4,4,5,5,4,4,4,4,4,3,3,3];
 export function isNoActionCat(type:CardType){return type.startsWith('cat');}
@@ -25,7 +25,7 @@ function take(g:Game,id:string,cardId:string|undefined){const i=g.hands[id].find
   return {players:players.map(p=>({...p,alive:true})),hands,deck,discard:[],removed:[...bombs,...defuses],currentPlayerId:starter.id,turnsOwed:1,attacked:false,phase:'turn',pending:null,future:[],bomb:null,winnerId:null,log:[`เริ่มเกมแล้ว สุ่มได้ ${starter.name} เล่นคนแรก`],deadPeekAllowed:{},lastTransfer:null};
  }
 function drawCard(g:Game,id:string,bottom=false):Game{
-  const c=bottom?g.deck.pop():g.deck.shift();if(!c)throw Error('กองจั่วว่าง');if(c.type!=='bomb'){g.hands[id].push(c);if(!bottom)log(g,`${playerName(g,id)} จั่วไพ่`);endTurn(g);return g;}
+  const c=bottom?g.deck.pop():g.deck.shift();if(!c)throw Error('กองจั่วว่าง');if(c.type!=='bomb'){g.hands[id].push(c);g.lastTransfer={id:crypto.randomUUID(),toId:id,source:bottom?'draw_bottom':'draw',card:{id:c.id,type:c.type}};if(!bottom)log(g,`${playerName(g,id)} จั่วไพ่`);endTurn(g);return g;}
   log(g,`${playerName(g,id)} จั่วระเบิด`);const d=g.hands[id].find(c=>c.type==='defuse');if(d){g.discard.push(take(g,id,d.id));g.bomb=c;g.phase='insert';return g;}
   log(g,`${playerName(g,id)} ระเบิดออกจากเกม`);g.discard.push(c);g.removed.push(...g.hands[id]);g.hands[id]=[];g.players.find(p=>p.id===id)!.alive=false;const survivors=g.players.filter(p=>p.alive);if(survivors.length===1){g.phase='finished';g.winnerId=survivors[0].id;}else{next(g);g.turnsOwed=1;g.attacked=false;}return g;
 }
@@ -46,8 +46,30 @@ export function command(game:Game,id:string,input:Input,now=Date.now()):Game{
  const g=settle(game,now);if(!alive(g,id)||g.phase==='finished')throw Error('ไม่สามารถเล่นได้');
  if(input.type==='set_dead_peek'){g.deadPeekAllowed={...(g.deadPeekAllowed??{}),[id]:Boolean(input.allow)};log(g,`${playerName(g,id)} ${input.allow?'อนุญาต':'ปิดไม่'}ให้ผู้ชมและผู้เล่นที่ออกแล้วดูไพ่`);return g;}
  if(g.phase==='response'){
-  const p=g.pending!;if(input.type==='pass'){if(!p.passes.includes(id))p.passes.push(id);if(p.passes.length===g.players.filter(p=>p.alive).length)resolve(g);return g;}
-  if(input.type==='nope'){const c=take(g,id,input.cardId);if(c.type!=='nope')throw Error('ต้องใช้ Nope');g.discard.push(c);p.nopes++;p.deadline=now+NOPE_WINDOW_MS;p.passes=[];log(g,`${playerName(g,id)} ใช้ Nope (ครั้งที่ ${p.nopes})`);return g;}throw Error('รอช่วงตอบโต้ Nope');
+  const p=g.pending!;
+  const isTurnOwner=id===g.currentPlayerId||id===p.actorId;
+  const actionNoped=p.nopes%2===1;
+  const hasNope=(g.hands[id]??[]).some(c=>c.type==='nope');
+  if(input.type==='pass'){
+   if(isTurnOwner&&!actionNoped)throw Error('เจ้าของตาไม่สามารถกดผ่านช่วงตอบโต้ได้');
+   if(!hasNope)throw Error('กดผ่านได้เฉพาะผู้เล่นที่มีไพ่ Nope เท่านั้น');
+   if(!p.passes.includes(id))p.passes.push(id);
+   const responders=g.players.filter(pl=>{
+    if(!pl.alive)return false;
+    const plTurnOwner=pl.id===g.currentPlayerId||pl.id===p.actorId;
+    if(plTurnOwner&&!actionNoped)return false;
+    return (g.hands[pl.id]??[]).some(c=>c.type==='nope');
+   });
+   if(responders.length>0&&responders.every(pl=>p.passes.includes(pl.id)))resolve(g);
+   return g;
+  }
+  if(input.type==='nope'){
+   if(isTurnOwner&&!actionNoped)throw Error('เจ้าของตาใช้ Nope ได้เฉพาะตอนโดน Nope ขัดจังหวะเท่านั้น');
+   const c=take(g,id,input.cardId);if(c.type!=='nope')throw Error('ต้องใช้ Nope');
+   g.discard.push(c);p.nopes++;p.deadline=now+NOPE_WINDOW_MS;p.passes=[];log(g,`${playerName(g,id)} ใช้ Nope (ครั้งที่ ${p.nopes})`);
+   return g;
+  }
+  throw Error('รอช่วงตอบโต้ Nope');
  }
  if(g.phase==='pair_shuffle'){const p=g.pending!;if(id!==p.targetId)throw Error('รอเป้าหมายจัดไพ่');if(input.type==='pair_shuffle'){shuffle(g.hands[id]);log(g,`${playerName(g,id)} สับไพ่ในมือ`);return g;}if(input.type==='pair_ready'){g.phase='pair_pick';return g;}throw Error('เลือกสับไพ่หรือพร้อมให้เลือก');}
  if(g.phase==='pair_pick'){const p=g.pending!;if(id!==p.actorId||input.type!=='pair_pick')throw Error('รอคนลง Pair เลือกไพ่');const h=g.hands[p.targetId!];if(!Number.isInteger(input.position)||input.position!<0||input.position!>=h.length)throw Error('เลือกตำแหน่งไพ่ที่ถูกต้อง');const taken=h.splice(input.position!,1)[0];g.hands[id].push(taken);g.lastTransfer={id:crypto.randomUUID(),toId:id,fromId:p.targetId!,source:'pair',card:{id:taken.id,type:taken.type}};g.pending=null;g.phase='turn';log(g,`${playerName(g,id)} เลือกไพ่คว่ำจาก ${playerName(g,p.targetId!)} สำเร็จ`);return g;}
@@ -67,6 +89,6 @@ export function view(g:Game,id:string){
  const spectateHands=canSpectateHands
   ? g.players.filter(p=>p.alive&&g.deadPeekAllowed?.[p.id]).map(p=>({playerId:p.id,name:p.name,avatar:p.avatar,cards:g.hands[p.id]??[]}))
   : [];
- const receivedCard=g.lastTransfer?.toId===id?{id:g.lastTransfer.id,source:g.lastTransfer.source,fromName:playerName(g,g.lastTransfer.fromId),card:g.lastTransfer.card}:null;
+ const receivedCard=g.lastTransfer?.toId===id?{id:g.lastTransfer.id,source:g.lastTransfer.source,fromName:g.lastTransfer.fromId?playerName(g,g.lastTransfer.fromId):'กองจั่ว',card:g.lastTransfer.card}:null;
  return {phase:g.phase,currentPlayerId:g.currentPlayerId,turnsOwed:g.turnsOwed,players:g.players.map(p=>({...p,handCount:g.hands[p.id].length})),hand:g.hands[id]??[],deckCount:g.deck.length,discard:g.discard,pending:g.pending,winnerId:g.winnerId,log:g.log,deadPeekAllowed:Boolean(g.deadPeekAllowed?.[id]),spectateHands,receivedCard,privatePrompt:g.phase==='pair_shuffle'&&g.pending?.targetId===id?{type:'pair_shuffle'}:g.phase==='pair_pick'&&g.pending?.actorId===id?{type:'pair_pick',count:g.hands[g.pending.targetId!].length}:g.currentPlayerId===id&&(g.phase==='future'||g.phase==='alter_future')?{type:g.phase,cards:g.future}:g.currentPlayerId===id&&g.phase==='insert'?{type:'insert',maxPosition:g.deck.length}:g.phase==='favor'&&g.pending?.targetId===id?{type:'favor',actorId:g.pending.actorId}:null};
 }

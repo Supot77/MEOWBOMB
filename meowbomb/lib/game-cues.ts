@@ -1,4 +1,4 @@
-export type ReceivedCardCue={id:string;source:'favor'|'pair'|'triple';fromName:string;card:{id:string;type:string}};
+export type ReceivedCardCue={id:string;source:'favor'|'pair'|'triple'|'draw'|'draw_bottom';fromName:string;card:{id:string;type:string}};
 export type PendingCue={actorId:string;type:string;targetId?:string;requestedType?:string;attackTurns?:number};
 export type TargetedActionCue={key:string;actorName:string;type:string;requestedType?:string;attackTurns?:number;viaNextTurn:boolean};
 export type CueGame={phase:string;currentPlayerId:string;turnsOwed:number;players:{id:string;name:string;alive:boolean}[];pending?:PendingCue|null;receivedCard?:ReceivedCardCue|null};

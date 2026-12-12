@@ -19,6 +19,8 @@ import { CardArt } from './card-art';
 function getTransferSourceLabel(source: ReceivedCardCue['source']): string {
   if (source === 'favor') return 'ได้รับจาก ขอหน่อย (Favor)';
   if (source === 'pair') return 'ขโมยสำเร็จ (คอมโบ 2 ใบ)';
+  if (source === 'draw') return 'จั่วไพ่ได้';
+  if (source === 'draw_bottom') return 'จั่วไพ่จากใต้กองได้';
   return 'ขอไพ่สำเร็จ (คอมโบ 3 ใบ)';
 }
 
@@ -267,7 +269,9 @@ export default function GameCues({
             <span>{getTransferSourceLabel(receivedCue.source)}</span>
           </div>
           <p className="mt-0.5 text-xs font-semibold text-ink-2">
-            จากเพื่อน: {receivedCue.fromName}
+            {receivedCue.source === 'draw' || receivedCue.source === 'draw_bottom'
+              ? `จาก${receivedCue.fromName}`
+              : `จากเพื่อน: ${receivedCue.fromName}`}
           </p>
 
           <div

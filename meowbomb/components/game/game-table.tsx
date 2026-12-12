@@ -194,6 +194,7 @@ function SeatPod({
 
 function ResponseBar({
   pending,
+  currentPlayerId,
   me,
   alive,
   isSpectator = false,
@@ -202,6 +203,7 @@ function ResponseBar({
   onAction,
 }: {
   pending: PendingAction;
+  currentPlayerId: string;
   me: string;
   alive: boolean;
   isSpectator?: boolean;
@@ -227,6 +229,10 @@ function ResponseBar({
   const cancelled = pending.nopes % 2 === 1;
   const passed = pending.passes.includes(me);
   const nopeCard = nopeCards[0];
+  const isTurnOwner = me === currentPlayerId || me === pending.actorId;
+  const blockedTurnOwner = isTurnOwner && !cancelled;
+  const hasNope = nopeCards.length > 0;
+  const canRespond = alive && hasNope && !blockedTurnOwner;
 
   return (
     <section
@@ -251,6 +257,19 @@ function ResponseBar({
               เหลือ {secondsLeft} วิ
             </span>
           </div>
+          {!isSpectator && (
+            <p className="text-xs font-semibold text-ink-2">
+              {!alive
+                ? 'คุณออกจากเกมแล้ว'
+                : blockedTurnOwner
+                  ? 'ตาของคุณ — รอเพื่อนตอบโต้ Nope'
+                  : !hasNope
+                    ? 'ไม่มีไพ่ Nope — กดผ่านหรือ NOPE! ได้เฉพาะคนที่มีไพ่ Nope'
+                    : isTurnOwner && cancelled
+                      ? 'แอคชั่นถูก Nope! กด NOPE! สวนกลับ หรือกดผ่านเพื่อยอมรับได้'
+                      : 'มีไพ่ Nope — กด NOPE! เพื่อขัดจังหวะ หรือกดผ่าน'}
+            </p>
+          )}
           <div
             className="h-2.5 w-full overflow-hidden rounded-full border border-ink bg-paper"
             role="progressbar"
@@ -278,7 +297,14 @@ function ResponseBar({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              disabled={busy || passed || !alive}
+              disabled={busy || passed || !canRespond}
+              title={
+                blockedTurnOwner
+                  ? 'เจ้าของตาไม่สามารถกดผ่านได้ในกรณีปกติ'
+                  : !hasNope
+                    ? 'กดผ่านได้เฉพาะผู้เล่นที่มีไพ่ Nope'
+                    : undefined
+              }
               onClick={() => onAction({ type: 'pass' })}
               className="meow-btn inline-flex min-h-10 items-center gap-1.5 bg-paper-3 px-4 py-2 text-sm font-bold text-ink"
             >
@@ -288,7 +314,14 @@ function ResponseBar({
 
             <button
               type="button"
-              disabled={busy || !nopeCard}
+              disabled={busy || !nopeCard || !canRespond}
+              title={
+                blockedTurnOwner
+                  ? 'เจ้าของตาใช้ Nope ได้เฉพาะตอนโดน Nope ขัดจังหวะ'
+                  : !hasNope
+                    ? 'ไม่มีไพ่ Nope'
+                    : undefined
+              }
               onClick={() => onAction({ type: 'nope', cardId: nopeCard?.id })}
               className="meow-btn inline-flex min-h-10 items-center gap-2 bg-ink px-5 py-2 text-sm font-extrabold text-paper"
             >
@@ -1051,6 +1084,7 @@ export default function GameTable({
         {g.phase === 'response' && g.pending && (
           <ResponseBar
             pending={g.pending}
+            currentPlayerId={g.currentPlayerId}
             me={me}
             alive={Boolean(mePlayer?.alive)}
             isSpectator={isSpectator}
@@ -1290,6 +1324,13 @@ export default function GameTable({
                 compact
                 onConfirm={(card) => {
                   if (g.phase === 'response' && card.type === 'nope') {
+                    const isTurnOwner =
+                      me === g.currentPlayerId || me === g.pending?.actorId;
+                    const actionCancelled = (g.pending?.nopes ?? 0) % 2 === 1;
+                    if (isTurnOwner && !actionCancelled) {
+                      onError('เจ้าของตาใช้ Nope ได้เฉพาะตอนโดน Nope ขัดจังหวะเท่านั้น');
+                      return;
+                    }
                     onAction({ type: 'nope', cardId: card.id });
                     return;
                   }
@@ -1298,7 +1339,13 @@ export default function GameTable({
                     return;
                   }
                   if (!mine || g.phase !== 'turn') {
-                    onError('ยังไม่ถึงตา ใช้ได้เฉพาะ Nope ในช่วงตอบโต้');
+                    onError(
+                      g.phase === 'response' &&
+                        (me === g.currentPlayerId || me === g.pending?.actorId) &&
+                        (g.pending?.nopes ?? 0) % 2 === 0
+                        ? 'เจ้าของตาใช้ Nope ได้เฉพาะตอนโดน Nope ขัดจังหวะเท่านั้น'
+                        : 'ยังไม่ถึงตา ใช้ได้เฉพาะ Nope ในช่วงตอบโต้'
+                    );
                     return;
                   }
                   if (['bomb', 'defuse', 'nope'].includes(card.type)) {

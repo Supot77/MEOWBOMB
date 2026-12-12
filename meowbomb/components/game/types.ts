@@ -50,7 +50,7 @@ export type SpectatedHand = {
 
 export type ReceivedCardCue = {
   id: string;
-  source: "favor" | "pair" | "triple";
+  source: "favor" | "pair" | "triple" | "draw" | "draw_bottom";
   fromName: string;
   card: Card;
 };

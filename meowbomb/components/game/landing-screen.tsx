@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Eye, LogIn, Plus, ShieldCheck } from 'lucide-react';
+import { Eye, LogIn, Plus } from 'lucide-react';
 import { AVATAR_CHOICES, getCardMeta } from '../../lib/card-catalog';
 import { cn } from '../../lib/utils';
 import { Input } from '../ui/input';
@@ -81,15 +81,14 @@ export default function LandingScreen({
   return (
     <section className="grid grid-cols-1 items-center gap-8 py-8 lg:grid-cols-[1.15fr_0.95fr] lg:gap-12 lg:py-12">
       <div className="min-w-0 space-y-6">
-        <div className="space-y-4">
+        <div className="space-y-3">
           <h1 className="text-[clamp(38px,5.2vw,64px)] font-extrabold leading-[1.14] tracking-tight text-ink">
             เพื่อนรัก
             <br />
             อย่าเพิ่งระเบิด
           </h1>
-          <p className="max-w-xl text-base leading-relaxed text-ink-2 sm:text-lg">
-            เกมไพ่เหมียวระเบิดสำหรับเล่นกับเพื่อน 2 ถึง 5 คน ตั้งห้อง
-            ส่งลิงก์ให้เพื่อน แล้วมาลุ้นว่าใครจะรอด
+          <p className="text-base font-medium text-ink-2 sm:text-lg">
+            เกมไพ่ 2–5 คน
           </p>
         </div>
 
@@ -98,19 +97,11 @@ export default function LandingScreen({
           <div className="flex flex-col gap-5">
             <div className="flex items-center gap-3">
               <div className="overflow-hidden rounded-2xl border-2 border-ink bg-paper-3 p-1.5 shadow-(--shadow-card)">
-                <CardArt type="party" className="size-20 sm:size-24" />
+                <CardArt type="party" className="size-16 sm:size-20" />
               </div>
-              <div className="space-y-1 text-left">
-                <span className="inline-block rounded-full border-2 border-ink bg-mint px-3 py-0.5 text-xs font-bold text-ink">
-                  ชุดพื้นฐานและการ์ดเสริม 62 ใบ
-                </span>
-                <p className="text-sm font-bold text-ink">
-                  เปิดวงบนมือถือหรือคอม
-                </p>
-                <p className="text-xs text-ink-2">
-                  จั่ว ลุ้น Nope 15 วินาที ปลดชนวน
-                </p>
-              </div>
+              <span className="inline-block rounded-full border-2 border-ink bg-mint px-3 py-1 text-xs font-bold text-ink">
+                ไพ่ 65 ใบ · 2–5 คน
+              </span>
             </div>
 
             <div
@@ -145,7 +136,7 @@ export default function LandingScreen({
         aria-label="ตั้งห้องหรือเข้าร่วมวง"
       >
         <h2 className="text-2xl font-bold text-ink sm:text-3xl">
-          คืนนี้ใครจะรอด?
+          เข้าเล่นเลย
         </h2>
 
         <div className="mt-5 space-y-5">
@@ -154,7 +145,7 @@ export default function LandingScreen({
               htmlFor="player-name"
               className="text-sm font-semibold text-ink"
             >
-              ชื่อเล่นของคุณ
+              ชื่อเล่น
             </Label>
             <Input
               ref={nameRef}
@@ -165,20 +156,17 @@ export default function LandingScreen({
               onBlur={() => setNameTouched(true)}
               placeholder="เช่น โมจิ"
               aria-invalid={nameInvalid}
-              aria-describedby="player-name-help"
+              aria-describedby={nameInvalid ? 'player-name-help' : undefined}
               className="mt-2 h-11 border-2 border-ink bg-paper text-base text-ink placeholder:text-muted-foreground"
             />
-            <p
-              id="player-name-help"
-              className={cn(
-                'mt-1 min-h-5 text-xs',
-                nameInvalid ? 'font-semibold text-danger' : 'text-ink-2'
-              )}
-            >
-              {nameInvalid
-                ? 'กรอกชื่อเล่นก่อนสร้างหรือเข้าห้อง'
-                : 'ความยาวไม่เกิน 24 ตัวอักษร'}
-            </p>
+            {nameInvalid && (
+              <p
+                id="player-name-help"
+                className="mt-1 text-xs font-semibold text-danger"
+              >
+                กรอกชื่อเล่น
+              </p>
+            )}
           </div>
 
           <div>
@@ -187,7 +175,7 @@ export default function LandingScreen({
                 id="avatar-picker-label"
                 className="text-sm font-semibold text-ink"
               >
-                เลือกแมวประจำตัว
+                ตัวละคร
               </span>
               <span className="text-xs font-semibold text-ink-2">
                 {selectedAvatar.label}
@@ -238,7 +226,7 @@ export default function LandingScreen({
           <div className="relative flex items-center py-1">
             <div className="h-px flex-1 bg-ink/20" />
             <span className="px-3 text-xs font-semibold text-ink-2">
-              หรือเข้าห้องของเพื่อน
+              หรือ
             </span>
             <div className="h-px flex-1 bg-ink/20" />
           </div>
@@ -248,7 +236,7 @@ export default function LandingScreen({
               htmlFor="room-code"
               className="text-sm font-semibold text-ink"
             >
-              รหัสห้อง 6 หลัก
+              รหัสห้อง
             </Label>
             <Input
               ref={codeRef}
@@ -266,42 +254,33 @@ export default function LandingScreen({
               }}
               placeholder="ABC123"
               aria-invalid={codeInvalid}
-              aria-describedby="room-code-help"
+              aria-describedby={codeInvalid ? 'room-code-help' : undefined}
               className="mt-2 h-11 border-2 border-ink bg-paper font-display text-lg font-bold tabular-nums text-ink placeholder:text-muted-foreground"
             />
-            <p
-              id="room-code-help"
-              className={cn(
-                'mt-1 min-h-5 text-xs',
-                codeInvalid ? 'font-semibold text-danger' : 'text-ink-2'
-              )}
-            >
-              {codeInvalid
-                ? 'รหัสห้องต้องมีครบ 6 ตัวอักษร'
-                : 'ใส่รหัสจากเพื่อนหรือเปิดผ่านลิงก์เชิญ'}
-            </p>
+            {codeInvalid && (
+              <p
+                id="room-code-help"
+                className="mt-1 text-xs font-semibold text-danger"
+              >
+                รหัสห้องต้องมี 6 ตัวอักษร
+              </p>
+            )}
           </div>
 
-          <div className="space-y-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => handleJoin(false)}
-              className="meow-btn flex min-h-12 w-full items-center justify-between bg-paper-3 px-5 py-3 text-base font-bold text-ink"
-            >
-              <span>เข้าร่วมวง</span>
-              <LogIn className="size-5" aria-hidden="true" />
-            </button>
-            <p className="flex items-center gap-1.5 text-xs text-ink-2">
-              <Eye className="size-3.5 shrink-0 text-ink-2" aria-hidden="true" />
-              <span>หากเพื่อนกำลังเล่นอยู่ ระบบจะพาเข้าชมเกม (Spectator) ให้อัตโนมัติ</span>
-            </p>
-          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => handleJoin(false)}
+            className="meow-btn flex min-h-12 w-full items-center justify-between bg-paper-3 px-5 py-3 text-base font-bold text-ink"
+          >
+            <span>เข้าร่วมวง</span>
+            <LogIn className="size-5" aria-hidden="true" />
+          </button>
 
           {roomFull && (
-            <div className="space-y-2.5 rounded-2xl border-2 border-ink bg-lavender p-3.5 shadow-(--shadow-sm)">
-              <p className="text-xs font-semibold text-ink">
-                ที่นั่งเล่นครบ 5 คนแล้ว แต่ยังสามารถเข้าไปดูเพื่อนเล่นในโหมดผู้ชมได้
+            <div className="space-y-2 rounded-2xl border-2 border-ink bg-lavender p-3.5 shadow-(--shadow-sm)">
+              <p className="text-xs font-bold text-ink">
+                ห้องเต็ม 5 คนแล้ว
               </p>
               <button
                 type="button"
@@ -309,16 +288,11 @@ export default function LandingScreen({
                 onClick={() => handleJoin(true)}
                 className="meow-btn flex min-h-11 w-full items-center justify-between bg-paper-3 px-4 py-2 text-sm font-bold text-ink"
               >
-                <span>เข้าชมแบบผู้ชม (Spectator)</span>
+                <span>เข้าชม (Spectator)</span>
                 <Eye className="size-4" aria-hidden="true" />
               </button>
             </div>
           )}
-
-          <p className="flex items-center justify-center gap-1.5 text-center text-xs text-ink-2">
-            <ShieldCheck className="size-4 text-mint-deep" aria-hidden="true" />
-            <span>ไม่ต้องสมัครสมาชิก ไพ่ในมือเห็นได้เฉพาะคุณ</span>
-          </p>
         </div>
       </section>
     </section>

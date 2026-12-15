@@ -60,12 +60,7 @@ export default function RoomHeader({
       )}
     >
       <div>
-        {!compact && (
-          <span className="block text-xs font-semibold text-ink-2">
-            รหัสห้องชวนเพื่อน
-          </span>
-        )}
-        <div className={cn('flex flex-wrap items-center gap-2.5', !compact && 'mt-1 gap-3')}>
+        <div className={cn('flex flex-wrap items-center gap-2.5', !compact && 'gap-3')}>
           <h2
             className={cn(
               'font-display font-extrabold tracking-tight text-ink tabular-nums',

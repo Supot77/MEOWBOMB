@@ -45,7 +45,6 @@ import {
 import {
   Sheet,
   SheetContent,
-  SheetDescription,
   SheetHeader,
   SheetTitle,
 } from '../ui/sheet';
@@ -257,17 +256,15 @@ function ResponseBar({
               เหลือ {secondsLeft} วิ
             </span>
           </div>
-          {!isSpectator && (
+          {!isSpectator && (blockedTurnOwner || !hasNope || (isTurnOwner && cancelled)) && (
             <p className="text-xs font-semibold text-ink-2">
               {!alive
                 ? 'คุณออกจากเกมแล้ว'
                 : blockedTurnOwner
-                  ? 'ตาของคุณ — รอเพื่อนตอบโต้ Nope'
+                  ? 'รอเพื่อนตอบโต้'
                   : !hasNope
-                    ? 'ไม่มีไพ่ Nope — กดผ่านหรือ NOPE! ได้เฉพาะคนที่มีไพ่ Nope'
-                    : isTurnOwner && cancelled
-                      ? 'แอคชั่นถูก Nope! กด NOPE! สวนกลับ หรือกดผ่านเพื่อหยุดเวลาและจบช่วงตอบโต้ทันที'
-                      : 'มีไพ่ Nope — กด NOPE! เพื่อขัดจังหวะ หรือกดผ่าน'}
+                    ? 'ไม่มีไพ่ Nope'
+                    : 'โดน Nope!'}
             </p>
           )}
           <div
@@ -291,7 +288,7 @@ function ResponseBar({
         {isSpectator ? (
           <span className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border-2 border-ink bg-paper-3 px-3.5 py-2 text-xs font-bold text-ink">
             <Eye className="size-4" aria-hidden="true" />
-            <span>กำลังชมช่วงตอบโต้</span>
+            <span>ผู้ชม</span>
           </span>
         ) : (
           <div className="flex flex-wrap items-center gap-2">
@@ -362,14 +359,9 @@ function InsertPrompt({
       aria-label="ใส่ระเบิดคืนกอง"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <b className="text-base font-bold text-ink">
-            ปลดชนวนแล้ว เลือกตำแหน่งใส่ระเบิดคืน
-          </b>
-          <p className="text-xs text-ink-2 tabular-nums">
-            0 คือใบบนสุดที่จะจั่วคนแรก · {deckCount} คือใต้สุดของกอง
-          </p>
-        </div>
+        <b className="text-base font-bold text-ink">
+          ปลดชนวนแล้ว เลือกตำแหน่งใส่ระเบิดคืน
+        </b>
         <span className="rounded-xl border-2 border-ink bg-paper-3 px-3 py-1 font-display text-sm font-bold text-ink tabular-nums">
           ตำแหน่ง {safePos} / {deckCount}
         </span>
@@ -630,9 +622,6 @@ export default function GameTable({
               <History className="size-5" aria-hidden="true" />
               <span>ข้อมูลวง & บันทึกเหตุการณ์</span>
             </SheetTitle>
-            <SheetDescription className="text-xs text-ink-2">
-              ลำดับเทิร์นตามเข็มนาฬิกา เหตุการณ์ล่าสุด และรายชื่อผู้ชม
-            </SheetDescription>
           </SheetHeader>
 
           <div className="flex-1 space-y-4 overflow-y-auto p-5">
@@ -789,22 +778,11 @@ export default function GameTable({
         {isSpectator && (
           <section
             aria-label="สถานะโหมดผู้ชม"
-            className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border-2 border-ink bg-lavender px-4 py-2.5 shadow-(--shadow-sm)"
+            className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border-2 border-ink bg-lavender px-4 py-2 shadow-(--shadow-sm)"
           >
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-paper-3 text-ink">
-                <Eye className="size-4" aria-hidden="true" />
-              </span>
-              <div>
-                <b className="block text-sm font-extrabold text-ink">
-                  กำลังชมเกม (โหมดผู้ชม / Spectator)
-                </b>
-                <p className="text-xs text-ink-2">
-                  {g.phase === 'finished'
-                    ? 'รอบนี้จบแล้ว รอเจ้าของห้องกลับล็อบบี้เพื่อร่วมเล่นรอบถัดไป'
-                    : 'เห็นผู้เล่นทุกคนรอบวงและดูไพ่เพื่อนที่เปิดอนุญาตได้'}
-                </p>
-              </div>
+            <div className="flex items-center gap-2 text-sm font-extrabold text-ink">
+              <Eye className="size-4" aria-hidden="true" />
+              <span>กำลังชมเกม (Spectator)</span>
             </div>
             <button
               type="button"
@@ -1068,12 +1046,9 @@ export default function GameTable({
                 {actorName} ใช้ {getActionLabel(g.pending.type)} ให้ {targetName}
                 {g.pending.targetId === me ? ' (คุณ)' : ''}
               </span>
-              {g.phase === 'response' && (
+              {g.phase === 'response' && g.pending.nopes % 2 === 1 && (
                 <small className="text-xs font-medium text-ink-2">
-                  ·{' '}
-                  {g.pending.nopes % 2
-                    ? 'แอคชั่นกำลังถูก Nope ยกเลิก'
-                    : 'ใช้ Nope หรือกดผ่านในช่วงตอบโต้ได้'}
+                  · กำลังถูก Nope
                 </small>
               )}
             </div>
@@ -1216,9 +1191,6 @@ export default function GameTable({
               />
               <div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-xs font-extrabold text-ink-2">
-                    {isSpectator ? 'ผู้ชม (Spectator)' : 'ฝั่งของคุณ'}
-                  </span>
                   <b className="text-sm font-extrabold text-ink sm:text-base">
                     {isSpectator ? (meSpectator?.name ?? '') : (mePlayer?.name ?? '')}
                   </b>
@@ -1266,11 +1238,6 @@ export default function GameTable({
                     </span>
                   )}
                 </div>
-                {mePlayer?.alive && (
-                  <p className="text-[11px] text-ink-2 tabular-nums">
-                    ไพ่ในมือ {g.hand.length} ใบ (แตะไพ่เพื่อดูคำอธิบาย)
-                  </p>
-                )}
               </div>
             </div>
 
@@ -1297,8 +1264,8 @@ export default function GameTable({
                 )}
                 <span>
                   {g.deadPeekAllowed
-                    ? 'ผู้ชม/คนตายดูไพ่ได้: เปิด'
-                    : 'ผู้ชม/คนตายดูไพ่ได้: ปิด'}
+                    ? 'ให้ผู้ชมดูไพ่: เปิด'
+                    : 'ให้ผู้ชมดูไพ่: ปิด'}
                 </span>
               </button>
             )}
@@ -1396,15 +1363,13 @@ export default function GameTable({
 
                   {singleBlocked && (
                     <span className="text-xs font-semibold text-ink-2">
-                      {hasComboPartner
-                        ? 'ใบนี้ใช้เดี่ยวไม่ได้ แตะไพ่แมวชื่อเดียวกันเพิ่มเป็น 2 ถึง 3 ใบ'
-                        : 'ใบนี้ใช้เดี่ยวไม่ได้'}
+                      ใช้เดี่ยวไม่ได้
                     </span>
                   )}
 
                   {invalidCombo && (
                     <span className="text-xs font-semibold text-danger">
-                      คอมโบ 2–3 ใบใช้ได้เฉพาะไพ่แมวที่ไม่มีแอคชั่นชื่อเดียวกัน (หรือ Attack คู่ Targeted Attack)
+                      คอมโบได้เฉพาะไพ่แมว 2–3 ใบ หรือ Attack+Targeted Attack
                     </span>
                   )}
 
@@ -1487,22 +1452,17 @@ export default function GameTable({
                 <div className="inline-flex items-center gap-2">
                   <Eye className="size-4 text-ink" aria-hidden="true" />
                   <h3 className="text-base font-bold text-ink">
-                    โหมดผู้ชม (ดูไพ่เพื่อนที่อนุญาต)
+                    ไพ่ที่เปิดให้ชม
                   </h3>
                 </div>
                 <span className="text-xs font-medium text-ink-2 tabular-nums">
-                  เปิดให้ดู {g.spectateHands?.length ?? 0} คน
+                  {g.spectateHands?.length ?? 0} คน
                 </span>
               </div>
 
               {!g.spectateHands || g.spectateHands.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-ink/35 bg-paper-3 px-4 py-5 text-center text-sm text-ink-2">
-                  <p>ยังไม่มีผู้เล่นที่ยังมีชีวิตเปิดให้ผู้ชมและคนตายดูไพ่</p>
-                  {isSpectator && (
-                    <p className="mt-1 text-xs">
-                      ผู้เล่นที่ยังมีชีวิตสามารถกดปุ่ม “ผู้ชม/คนตายดูไพ่ได้” เพื่อแชร์ไพ่ให้ดูได้
-                    </p>
-                  )}
+                <div className="rounded-xl border border-dashed border-ink/35 bg-paper-3 px-4 py-4 text-center text-sm text-ink-2">
+                  <p>ยังไม่มีใครเปิดให้ดูไพ่</p>
                 </div>
               ) : (
                 <div className="space-y-3">

@@ -44,17 +44,17 @@ export default function FutureViewer({
       ref={dialog}
       className="future-dialog"
       aria-labelledby="future-title"
-      aria-describedby="future-description"
+      aria-describedby={reorder ? 'future-description' : undefined}
       onCancel={(e) => e.preventDefault()}
     >
       <h2 id="future-title" tabIndex={-1} autoFocus className="text-2xl font-bold text-ink">
         {reorder ? 'เปลี่ยนอนาคต' : 'อนาคตของคุณ'}
       </h2>
-      <p id="future-description" className="mt-2 text-sm text-ink-2">
-        {reorder
-          ? 'จัดลำดับได้จนกว่าจะกดยืนยัน คนอื่นมองไม่เห็นไพ่เหล่านี้'
-          : 'ดูได้จนกว่าจะกด “ดูเสร็จแล้ว” คนอื่นมองไม่เห็นไพ่เหล่านี้'}
-      </p>
+      {reorder && (
+        <p id="future-description" className="mt-1 text-xs font-medium text-ink-2">
+          ซ้ายสุด = บนสุด
+        </p>
+      )}
 
       <ol className="future-cards">
         {order.map((index, i) => {
@@ -63,7 +63,7 @@ export default function FutureViewer({
           return (
             <li key={card.id} className="min-w-0">
               <span className="mb-2 block text-xs font-bold text-ink tabular-nums">
-                {i === 0 ? 'ใบที่ 1 (บนสุด)' : `ใบที่ ${i + 1}`}
+                {i === 0 ? 'บนสุด' : `ใบที่ ${i + 1}`}
               </span>
               <div
                 className={cn(
@@ -99,12 +99,6 @@ export default function FutureViewer({
           );
         })}
       </ol>
-
-      <p className="text-xs text-muted-foreground">
-        {reorder
-          ? 'ใช้ลูกศรสลับตำแหน่ง ซ้ายสุดคือไพ่ที่จะจั่วก่อน'
-          : 'ดูจากซ้ายไปขวา ไพ่ยังอยู่ในลำดับเดิม'}
-      </p>
 
       <button
         type="button"

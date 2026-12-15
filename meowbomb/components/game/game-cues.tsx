@@ -196,7 +196,7 @@ export default function GameCues({
             ถึงตาคุณแล้ว
           </h2>
           <p className="mt-2 mb-4 text-sm text-ink-2 tabular-nums">
-            เหลือ {game.turnsOwed} เทิร์น เลือกไพ่หรือจั่วเพื่อเล่นต่อ
+            เหลือ {game.turnsOwed} เทิร์น
           </p>
           <a
             href="#my-hand"
@@ -235,9 +235,6 @@ export default function GameCues({
               </b>
               <p className="mt-0.5 text-sm font-bold text-ink">
                 {targetCue.actorName} {getTargetedActionSummary(targetCue)}
-              </p>
-              <p className="mt-1 text-xs font-semibold text-ink-2">
-                กด NOPE! เพื่อขัดขวางได้หากมีไพ่ในช่วงตอบโต้
               </p>
             </div>
           </div>

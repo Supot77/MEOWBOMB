@@ -57,38 +57,22 @@ export default function LobbyScreen({
         onCloseRoom={onCloseRoom}
       />
 
-      <div className="pt-8">
-        <h1 className="text-3xl font-extrabold text-ink sm:text-4xl">
-          รอแมวให้ครบวง
+      <div className="pt-6">
+        <h1 className="text-2xl font-extrabold text-ink sm:text-3xl">
+          รอเพื่อนเข้าห้อง
         </h1>
-        <p className="mt-2 text-sm text-ink-2 sm:text-base">
-          แชร์ลิงก์หรือรหัสห้องให้เพื่อน แล้วกดพร้อมเมื่ออยากเริ่มเล่น (ระบบจะสุ่มผู้เล่นคนแรกให้อัตโนมัติ)
-        </p>
 
         {isSpectator && (
           <div
             role="status"
-            className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-ink bg-lavender p-4 shadow-(--shadow-sm)"
+            className="mt-4 inline-flex items-center gap-2 rounded-full border-2 border-ink bg-lavender px-3.5 py-1.5 text-xs font-extrabold text-ink shadow-(--shadow-sm)"
           >
-            <div className="flex items-center gap-3">
-              <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-paper-3 text-ink">
-                <Eye className="size-5" aria-hidden="true" />
-              </span>
-              <div>
-                <b className="block text-sm font-extrabold text-ink">
-                  คุณอยู่ในโหมดผู้ชม (Spectator)
-                </b>
-                <p className="text-xs text-ink-2">
-                  {room.players.length < 5
-                    ? 'มีที่นั่งว่างในวง กด “เข้าร่วมเล่น” เพื่อลงเล่นรอบถัดไปได้ หรือรอชมต่อได้เลย'
-                    : 'ที่นั่งเล่นครบ 5 คนแล้ว คุณสามารถรอชมรอบถัดไปได้'}
-                </p>
-              </div>
-            </div>
+            <Eye className="size-4" aria-hidden="true" />
+            <span>โหมดผู้ชม (Spectator)</span>
           </div>
         )}
 
-        <div className="my-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4">
+        <div className="my-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4">
           {room.players.map((p) => (
             <div
               key={p.id}
@@ -124,7 +108,7 @@ export default function LobbyScreen({
                     ) : (
                       <Clock className="size-3" aria-hidden="true" />
                     )}
-                    <span>{p.ready ? 'พร้อมแล้ว' : 'กำลังเตรียมตัว'}</span>
+                    <span>{p.ready ? 'พร้อมแล้ว' : 'รอพร้อม'}</span>
                   </span>
                 </div>
                 {!p.connected && (
@@ -250,9 +234,7 @@ export default function LobbyScreen({
 
         {!isSpectator && me === room.host && !canStart && (
           <p className="mt-3 text-xs font-medium text-ink-2">
-            {connected.length < 2
-              ? 'ต้องมีผู้เล่นออนไลน์อย่างน้อย 2 คนจึงจะเริ่มเกมได้'
-              : 'รอผู้เล่นที่ออนไลน์ทุกคนกดพร้อมก่อนเริ่มเกม'}
+            {connected.length < 2 ? 'ต้องมีผู้เล่น 2+ คน' : 'รอทุกคนกดพร้อม'}
           </p>
         )}
       </div>

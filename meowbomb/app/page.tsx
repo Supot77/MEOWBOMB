@@ -310,18 +310,13 @@ export default function Page() {
     <main className="mx-auto flex min-h-dvh max-w-[1440px] flex-col px-[4%] sm:px-[5%]">
       <header
         className={`flex items-center justify-between gap-4 border-b-2 border-ink ${
-          s?.game ? 'py-2.5 sm:py-3' : 'py-5 sm:py-6'
+          s?.game ? 'py-2 sm:py-2.5' : 'py-4 sm:py-5'
         }`}
       >
         <Link href="/" className="group inline-block no-underline">
           <span className="block font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
             MEOW<span className="text-accent-deep">BOMB</span>
           </span>
-          {!s?.game && (
-            <small className="block text-xs font-medium text-ink-2">
-              เกมเหมียวระเบิด 2 ถึง 5 คน
-            </small>
-          )}
         </Link>
 
         <button
@@ -330,7 +325,7 @@ export default function Page() {
           className="meow-btn inline-flex min-h-10 items-center gap-2 bg-paper-3 px-3.5 py-1.5 text-sm font-semibold text-ink sm:min-h-11 sm:px-4 sm:py-2"
         >
           <BookOpen className="size-4" aria-hidden="true" />
-          <span>วิธีเล่น</span>
+          <span>กติกาและวิธีเล่น</span>
         </button>
       </header>
 
@@ -423,16 +418,14 @@ export default function Page() {
         )}
       </div>
 
-      <footer
-        className={`flex flex-wrap items-center justify-between gap-4 border-t-2 border-ink text-xs text-ink-2 ${
-          s?.game ? 'mt-2 py-3' : 'mt-8 py-6'
-        }`}
-      >
-        <span className="font-display text-sm font-bold text-ink">
-          MEOWBOMB
-        </span>
-        <span>แมวน่ารัก เกมไม่น่าไว้ใจ (ชุดพื้นฐานและการ์ดเสริม)</span>
-      </footer>
+      {!s?.game && (
+        <footer className="mt-8 flex items-center justify-between gap-4 border-t-2 border-ink py-5 text-xs text-ink-2">
+          <span className="font-display text-sm font-bold text-ink">
+            MEOWBOMB
+          </span>
+          <span>2–5 คน</span>
+        </footer>
+      )}
     </main>
   );
 }

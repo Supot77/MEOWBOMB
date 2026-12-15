@@ -29,33 +29,89 @@ export default function HelpDialog({
           <div className="inline-flex items-center gap-2 text-ink">
             <BookOpen className="size-5 text-coral" aria-hidden="true" />
             <DialogTitle className="text-2xl font-bold">
-              รอดเป็นตัวสุดท้าย
+              กติกาและวิธีเล่น
             </DialogTitle>
           </div>
           <DialogDescription className="text-sm leading-relaxed text-ink-2">
-            เล่นไพ่ได้หลายใบแล้วจั่วเพื่อจบตา ถ้าจั่วระเบิด ระบบใช้ Defuse
-            ให้เมื่อมี แล้วคุณเลือกตำแหน่งใส่ระเบิดคืนแบบลับ ถ้าไม่มีคุณออกจากเกม
+            รอดเป็นตัวสุดท้าย · ไพ่ในมือเป็นความลับเฉพาะคุณ (65 ใบ · 2–5 คน)
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
-          <div className="rounded-2xl border-2 border-ink bg-paper-2 p-4 text-sm leading-relaxed text-ink">
-            <ul className="space-y-1.5">
-              <li>
-                <strong>Attack และ Skip:</strong> Attack สะสมเทิร์นค้างได้ ส่วน
-                Skip จบแค่หนึ่งเทิร์น
-              </li>
-              <li>
-                <strong>หน้าต่าง Nope 15 วินาที:</strong>{' '}
-                ทุกแอคชั่นเปิดโอกาสให้โต้ด้วย Nope 15 วินาที
-                กดผ่านเพื่อให้เกมเดินเร็วขึ้นได้
-              </li>
-              <li>
-                <strong>คอมโบไพ่แมวที่ไม่มีแอคชั่น:</strong> ลงไพ่แมวชื่อเดียวกัน
-                2 ใบเพื่อขโมยสุ่ม หรือ 3 ใบเพื่อขอไพ่ระบุชื่อจากเพื่อน
-                (การ์ดแอคชั่นใช้คอมโบขโมยไม่ได้ ยกเว้น Attack คู่ Targeted Attack)
-              </li>
-            </ul>
+          <div className="space-y-3 rounded-2xl border-2 border-ink bg-paper-2 p-4 text-sm leading-relaxed text-ink">
+            <div>
+              <b className="block text-sm font-extrabold text-ink">วิธีเล่นและเทิร์น</b>
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-xs sm:text-sm">
+                <li>
+                  ระบบสุ่มผู้เล่นคนแรกอัตโนมัติ เมื่อถึงตาคุณ เลือกเล่นไพ่กี่ใบก็ได้ (หรือไม่เล่น) แล้วกด{' '}
+                  <strong>จั่วไพ่</strong> เพื่อจบเทิร์น
+                </li>
+                <li>
+                  <strong>วิธีเลือกไพ่:</strong> ลากซ้ายขวาหรือกดปุ่มลูกศรเพื่อดูไพ่ แตะ 1 ครั้งเพื่อเลือก และแตะซ้ำเพื่อเล่น (กด{' '}
+                  <strong>จัดเรียงไพ่</strong> เพื่อสลับลำดับในมือได้)
+                </li>
+                <li>
+                  <strong>เหมียวระเบิด (Meowbomb):</strong> หากจั่วเจอและมี{' '}
+                  <strong>Defuse</strong> ระบบจะปลดชนวนให้อัตโนมัติ แล้วให้เลือกตำแหน่งใส่ระเบิดคืนแบบลับ (ตำแหน่ง{' '}
+                  <code>0</code> คือใบบนสุดที่จะถูกจั่วคนแรก) หากไม่มีจะออกจากเกมทันที
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <b className="block text-sm font-extrabold text-ink">
+                ช่วงตอบโต้ Nope (15 วินาที)
+              </b>
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-xs sm:text-sm">
+                <li>
+                  ผู้เล่นที่ <strong>ถือไพ่ Nope และไม่ใช่เจ้าของตา</strong> สามารถกด{' '}
+                  <strong>NOPE!</strong> เพื่อยกเลิกแอคชั่น หรือกด <strong>ผ่าน</strong> เพื่อให้เกมเดินเร็วขึ้นได้
+                </li>
+                <li>
+                  <strong>เจ้าของตา</strong> จะกด <code>NOPE!</code> สวนกลับ (Yup) หรือกด{' '}
+                  <code>ผ่าน</code> (เพื่อหยุดเวลาและจบช่วงตอบโต้ทันที) ได้เฉพาะตอนที่โดน{' '}
+                  <code>NOPE!</code> ขัดจังหวะเท่านั้น
+                </li>
+                <li>
+                  หากไม่มีผู้เล่นอื่นถือไพ่ Nope ระบบจะนับถอยหลังจนครบ 15 วินาทีเพื่อไม่เปิดเผยไพ่ในมือใคร
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <b className="block text-sm font-extrabold text-ink">
+                Attack และคอมโบ 2–3 ใบ
+              </b>
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-xs sm:text-sm">
+                <li>
+                  <strong>Attack และ Skip:</strong> Attack สะสมเทิร์นค้างให้เป้าหมายเล่นต่อได้ ส่วน Skip จบแค่ 1 เทิร์น
+                </li>
+                <li>
+                  <strong>คอมโบไพ่แมว:</strong> กด <strong>เลือกคอมโบ</strong> เพื่อลงไพ่แมวที่ไม่มีแอคชั่นชื่อเดียวกัน{' '}
+                  2 ใบ (ขโมยไพ่สุ่มจากเป้าหมายที่สับไพ่ให้) หรือ 3 ใบ (ขอไพ่ระบุชื่อ)
+                </li>
+                <li>
+                  การ์ดแอคชั่นไม่สามารถใช้คอมโบขโมยไพ่ได้ ยกเว้น <strong>Attack + Targeted Attack</strong>{' '}
+                  ที่รวมเป็นโจมตีล็อกเป้า 4 เทิร์น
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <b className="block text-sm font-extrabold text-ink">
+                โหมดผู้ชม (Spectator) & การแชร์ไพ่
+              </b>
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-xs sm:text-sm">
+                <li>
+                  ผู้ที่เข้าห้องหลังเกมเริ่มแล้ว หรือเมื่อที่นั่งเล่นครบ 5 คน จะเข้าชมในโหมด{' '}
+                  <strong>Spectator</strong> อัตโนมัติ และสามารถกด <strong>เข้าร่วมเล่น</strong> ในล็อบบี้รอบถัดไปได้
+                </li>
+                <li>
+                  ผู้เล่นที่ยังมีชีวิตสามารถกดเปิด/ปิดปุ่ม <strong>ให้ผู้ชมดูไพ่</strong>{' '}
+                  เพื่อให้ผู้ชมและผู้เล่นที่ออกจากเกมแล้วเห็นไพ่ในมือของคุณได้
+                </li>
+              </ul>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

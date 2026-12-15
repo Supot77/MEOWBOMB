@@ -167,9 +167,7 @@ export default function CardHand({
         sessionStorage.setItem(orderKey, JSON.stringify(next));
       }
     } catch {
-      setOrderMessage(
-        'จัดเรียงไพ่สำเร็จ (เบราว์เซอร์ไม่อนุญาตให้จำหลังรีเฟรช)'
-      );
+      setOrderMessage('จัดเรียงไพ่สำเร็จ');
     }
   }
 
@@ -235,7 +233,7 @@ export default function CardHand({
             }}
           >
             <Layers className="size-4" aria-hidden="true" />
-            <span>{combo ? 'กลับเลือกใบเดียว' : 'เลือกคอมโบ'}</span>
+            <span>{combo ? 'เลือกใบเดียว' : 'เลือกคอมโบ'}</span>
           </button>
         )}
 
@@ -266,9 +264,6 @@ export default function CardHand({
           aria-label="จัดเรียงไพ่"
         >
           <h3 className="text-base font-bold text-ink">จัดเรียงไพ่ในมือ</h3>
-          <p className="mt-1 text-xs text-ink-2">
-            กดลูกศรเพื่อย้ายไพ่ไปทางซ้ายหรือขวา แล้วกดยืนยัน
-          </p>
           <ol className="my-3 max-h-72 divide-y divide-rule overflow-y-auto">
             {cards.map((card, i) => {
               const title = cardLabel?.(card) ?? card.type;
@@ -310,7 +305,7 @@ export default function CardHand({
               onClick={saveOrder}
             >
               <Check className="size-4" aria-hidden="true" />
-              <span>ยืนยันการจัดเรียง</span>
+              <span>ยืนยัน</span>
             </button>
             <button
               type="button"
@@ -323,19 +318,6 @@ export default function CardHand({
           </div>
         </section>
       )}
-
-      <p
-        className="mx-2 mt-3 min-h-6 text-center text-xs text-ink-2"
-        aria-live="polite"
-      >
-        {!open
-          ? 'แตะเพื่อเปิดดูไพ่ได้ทุกเวลา'
-          : combo
-            ? 'เลือกไพ่แมวชื่อเดียวกัน 2 ถึง 3 ใบ หรือ Attack คู่ล็อกเป้า และลากดูต่อได้'
-            : !mine && !favor
-              ? 'ดูไพ่ได้ เล่น Nope ได้เมื่อมีช่วงตอบโต้'
-              : 'ลากซ้ายขวาเพื่อดูไพ่ แตะเพื่อยกขึ้น แตะซ้ำเพื่อเล่น'}
-      </p>
 
       <div
         ref={box}

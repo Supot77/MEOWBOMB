@@ -20,6 +20,7 @@ import {
   Skull,
   WifiOff,
   X,
+  Zap,
 } from 'lucide-react';
 import { CARD_TYPES, NOPE_WINDOW_MS, type Card, type CardType } from '../../lib/game';
 import { computeBoardRing, nextShortestAngle, type RingPlayer } from '../../lib/board-ring';
@@ -608,6 +609,8 @@ export default function GameTable({
 
   const myQueuePos = ring.turnQueue.findIndex((q) => q.id === me);
   const myIsTarget = g.pending?.targetId === me;
+  const myMultiTurn =
+    !isSpectator && mine && g.phase !== 'finished' && g.turnsOwed > 1;
   const isOpeningTurn =
     g.phase === 'turn' && g.log.length === 1 && g.discard.length === 0;
   const latestLog = g.log.at(-1);
@@ -834,6 +837,53 @@ export default function GameTable({
           </section>
         )}
 
+        {myMultiTurn && (
+          <div
+            role="status"
+            aria-live="polite"
+            aria-label={`ต้องเล่นอีก ${g.turnsOwed} เทิร์น`}
+            className="multi-turn-bar sticky top-2 z-30 flex items-center justify-between gap-2 rounded-2xl border-2 border-ink bg-coral-soft px-3 py-2 shadow-(--shadow-card) sm:px-4 sm:py-2.5"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-danger text-paper-3">
+                <Zap className="size-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <b className="block text-sm leading-tight font-extrabold text-ink">
+                  ต้องเล่นอีก{' '}
+                  <span className="tabular-nums">{g.turnsOwed}</span> เทิร์น
+                </b>
+                <span className="block truncate text-[11px] leading-tight font-semibold text-ink-2">
+                  จั่ว · Skip · Attack เพื่อลดตา
+                </span>
+              </div>
+            </div>
+
+            <div
+              className="flex shrink-0 items-center gap-1.5"
+              aria-hidden="true"
+            >
+              <div className="flex items-center gap-1">
+                {Array.from({ length: Math.min(g.turnsOwed, 6) }, (_, idx) => (
+                  <span
+                    key={idx}
+                    className={cn(
+                      'size-2.5 rounded-full border-2 border-ink bg-danger sm:size-3',
+                      idx >= 4 && 'hidden sm:inline-block'
+                    )}
+                  />
+                ))}
+              </div>
+              <span
+                key={g.turnsOwed}
+                className="multi-turn-count rounded-full border-2 border-ink bg-amber px-2 py-0.5 text-xs font-extrabold text-ink tabular-nums"
+              >
+                ×{g.turnsOwed}
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* Active Turn Pill + Latest Event Ticker */}
         <div className="flex flex-wrap items-center justify-center gap-2">
           {g.phase !== 'finished' && (
@@ -863,7 +913,14 @@ export default function GameTable({
                   {mine ? 'ถึงตาคุณแล้ว' : `ตาของ ${currentPlayer?.name ?? ''}`}
                 </span>
               </span>
-              <span className="rounded-full bg-paper-2 px-2 py-0.5 text-[11px] font-bold text-ink-2">
+              <span
+                className={cn(
+                  'rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums',
+                  myMultiTurn
+                    ? 'border border-ink bg-coral font-extrabold text-ink'
+                    : 'bg-paper-2 text-ink-2'
+                )}
+              >
                 เหลือ {g.turnsOwed} เทิร์น
               </span>
             </div>
@@ -1302,7 +1359,9 @@ export default function GameTable({
             'rounded-3xl border-2 border-ink bg-paper-2 p-3 shadow-(--shadow-card) sm:p-4',
             mine &&
               g.phase !== 'finished' &&
-              'my-turn-dock border-mint-deep outline-2 outline-offset-2 outline-mint-deep',
+              (myMultiTurn
+                ? 'my-multi-turn-dock border-danger outline-2 outline-offset-2 outline-danger'
+                : 'my-turn-dock border-mint-deep outline-2 outline-offset-2 outline-mint-deep'),
             myIsTarget && 'border-danger'
           )}
         >
@@ -1326,16 +1385,20 @@ export default function GameTable({
                   {mePlayer?.alive && g.phase !== 'finished' && myQueuePos >= 0 && (
                     <span
                       className={cn(
-                        'rounded-full border px-2 py-0.5 text-[11px] font-bold',
+                        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold tabular-nums',
                         myQueuePos === 0
-                          ? 'border-mint-deep bg-mint text-ink'
+                          ? myMultiTurn
+                            ? 'border-danger bg-coral font-extrabold text-ink'
+                            : 'border-mint-deep bg-mint text-ink'
                           : myQueuePos === 1
                             ? 'border-ink/35 bg-amber-soft text-ink'
                             : 'border-ink/20 bg-paper-3 text-ink-2'
                       )}
                     >
                       {myQueuePos === 0
-                        ? 'กำลังเล่น'
+                        ? myMultiTurn
+                          ? `กำลังเล่น ×${g.turnsOwed}`
+                          : 'กำลังเล่น'
                         : myQueuePos === 1
                           ? 'ถัดไป'
                           : `คิว ${myQueuePos + 1}`}

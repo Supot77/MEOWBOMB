@@ -1380,6 +1380,14 @@
   animation: dock-turn-pulse 2.1s ease-in-out infinite;
 }
 
+.my-multi-turn-dock {
+  animation: dock-multi-turn-pulse 1.7s ease-in-out infinite;
+}
+
+.multi-turn-count {
+  animation: multi-turn-bump 360ms cubic-bezier(0.22, 1.45, 0.36, 1);
+}
+
 .deck-pile.deck-ready:not(:disabled) {
   animation: deck-invite 2.2s ease-in-out infinite;
 }
@@ -1421,6 +1429,24 @@
   }
   50% {
     box-shadow: 0 0 0 6px var(--color-mint-halo), var(--shadow-card);
+  }
+}
+
+@keyframes dock-multi-turn-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 3px oklch(66% 0.2 28 / 0.28), var(--shadow-card);
+  }
+  50% {
+    box-shadow: 0 0 0 6px oklch(66% 0.2 28 / 0.45), var(--shadow-card);
+  }
+}
+
+@keyframes multi-turn-bump {
+  0% {
+    transform: scale(1.38);
+  }
+  100% {
+    transform: scale(1);
   }
 }
 
@@ -1525,6 +1551,8 @@
   .seat-pod-active,
   .seat-pod-target,
   .my-turn-dock,
+  .my-multi-turn-dock,
+  .multi-turn-count,
   .deck-pile.deck-ready,
   .turn-dot-ping,
   .target-alert-pop,

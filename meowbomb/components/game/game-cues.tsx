@@ -16,6 +16,76 @@ import {
 import { cn } from '../../lib/utils';
 import { CardArt } from './card-art';
 
+type SparkParticle = {
+  angle: number;
+  distance: number;
+  delay: number;
+  duration: number;
+  size: number;
+  spin: number;
+  kind: 'ray' | 'ember' | 'scrap';
+  tone: 'amber' | 'coral' | 'danger' | 'cream' | 'ink';
+};
+
+type SmokePuff = {
+  angle: number;
+  distance: number;
+  size: number;
+  delay: number;
+  shade: 'dark' | 'warm' | 'peach';
+};
+
+const SPARK_PARTICLES: SparkParticle[] = Array.from({ length: 28 }, (_, i) => {
+  const angle = Math.round((i * 360) / 28 + ((i % 3) - 1) * 5);
+  const spread = [0.72, 1.05, 0.88, 1.18, 0.94][i % 5];
+  const kinds: SparkParticle['kind'][] = ['ray', 'ember', 'scrap', 'ember'];
+  const tones: SparkParticle['tone'][] = ['amber', 'coral', 'danger', 'cream', 'ink'];
+  return {
+    angle,
+    distance: Math.round(240 + 190 * spread),
+    delay: (i % 7) * 28,
+    duration: 950 + (i % 5) * 160,
+    size: i % 4 === 0 ? 16 : i % 3 === 0 ? 11 : 8,
+    spin: (i % 2 === 0 ? 1 : -1) * (240 + (i % 4) * 120),
+    kind: kinds[i % kinds.length],
+    tone: tones[i % tones.length],
+  };
+});
+
+const SMOKE_PUFFS: SmokePuff[] = Array.from({ length: 12 }, (_, i) => {
+  const shades: SmokePuff['shade'][] = ['dark', 'warm', 'peach'];
+  return {
+    angle: i * 30 + (i % 2) * 8,
+    distance: 135 + (i % 3) * 48,
+    size: 88 + (i % 4) * 28,
+    delay: 60 + (i % 4) * 55,
+    shade: shades[i % shades.length],
+  };
+});
+
+function buildStarburstPoints(
+  outerR: number,
+  innerR: number,
+  spikes: number,
+  phaseDeg = 0
+): string {
+  const total = spikes * 2;
+  const cx = 200;
+  const cy = 200;
+  const pts: string[] = [];
+  for (let i = 0; i < total; i++) {
+    const rad = (((i * 360) / total + phaseDeg) * Math.PI) / 180;
+    const jitter = i % 2 === 0 ? 1 + ((i % 3) - 1) * 0.08 : 1;
+    const r = (i % 2 === 0 ? outerR : innerR) * jitter;
+    pts.push(`${(cx + Math.cos(rad) * r).toFixed(1)},${(cy + Math.sin(rad) * r).toFixed(1)}`);
+  }
+  return pts.join(' ');
+}
+
+const STAR_OUTER_POINTS = buildStarburstPoints(188, 108, 14, -8);
+const STAR_MID_POINTS = buildStarburstPoints(142, 78, 12, 6);
+const STAR_CORE_POINTS = buildStarburstPoints(86, 48, 10, 0);
+
 function getTransferSourceLabel(source: ReceivedCardCue['source']): string {
   if (source === 'favor') return 'ได้รับจาก ขอหน่อย (Favor)';
   if (source === 'pair') return 'ขโมยสำเร็จ (คอมโบ 2 ใบ)';
@@ -109,7 +179,7 @@ export default function GameCues({
 
   useEffect(() => {
     if (!explosion) return;
-    const timer = setTimeout(() => setExplosion(null), 5200);
+    const timer = setTimeout(() => setExplosion(null), 6500);
     return () => clearTimeout(timer);
   }, [explosion]);
 
@@ -331,49 +401,116 @@ export default function GameCues({
 
       {explosion && (
         <div className="explosion-scene">
-          <div className="explosion-cloud" aria-hidden="true">
-            {Array.from({ length: 12 }, (_, i) => (
-              <i
-                key={i}
-                style={
-                  {
-                    '--ray': `${i * 30}deg`,
-                    '--delay': `${i * 12}ms`,
-                  } as CSSProperties
-                }
+          <div className="explosion-flash" aria-hidden="true" />
+          <div className="explosion-stage">
+            <div className="explosion-sunburst" aria-hidden="true" />
+
+            <div className="explosion-rings" aria-hidden="true">
+              <span className="explosion-ring ring-1" />
+              <span className="explosion-ring ring-2" />
+              <span className="explosion-ring ring-3" />
+            </div>
+
+            <div className="explosion-smoke" aria-hidden="true">
+              {SMOKE_PUFFS.map((puff, i) => (
+                <span
+                  key={i}
+                  className={cn('smoke-puff', `smoke-${puff.shade}`)}
+                  style={
+                    {
+                      '--puff-angle': `${puff.angle}deg`,
+                      '--puff-dist': `${puff.distance}px`,
+                      '--puff-size': `${puff.size}px`,
+                      '--delay': `${puff.delay}ms`,
+                    } as CSSProperties
+                  }
+                />
+              ))}
+            </div>
+
+            <div className="explosion-cloud" aria-hidden="true">
+              <svg
+                viewBox="0 0 400 400"
+                className="explosion-starburst"
+                focusable="false"
+              >
+                <polygon
+                  points={STAR_OUTER_POINTS}
+                  fill="var(--color-danger)"
+                  stroke="var(--color-ink)"
+                  strokeWidth="7"
+                  strokeLinejoin="round"
+                />
+                <polygon
+                  points={STAR_MID_POINTS}
+                  fill="var(--color-boom-burst)"
+                  stroke="var(--color-ink)"
+                  strokeWidth="5"
+                  strokeLinejoin="round"
+                />
+                <polygon
+                  points={STAR_CORE_POINTS}
+                  fill="var(--color-paper-3)"
+                  stroke="var(--color-boom-ray)"
+                  strokeWidth="4"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <Flame
+                className="explosion-cloud-burst size-[min(62vw,420px)]"
+                strokeWidth={1.6}
               />
-            ))}
-            <Flame
-              className="explosion-cloud-burst size-[min(70vw,520px)]"
-              strokeWidth={1.5}
-            />
+            </div>
+
+            <div className="explosion-sparks" aria-hidden="true">
+              {SPARK_PARTICLES.map((p, i) => (
+                <i
+                  key={i}
+                  className={cn('spark', `spark-${p.kind}`, `spark-${p.tone}`)}
+                  style={
+                    {
+                      '--ray': `${p.angle}deg`,
+                      '--dist': `${p.distance}px`,
+                      '--delay': `${p.delay}ms`,
+                      '--dur': `${p.duration}ms`,
+                      '--size': `${p.size}px`,
+                      '--spin': `${p.spin}deg`,
+                    } as CSSProperties
+                  }
+                />
+              ))}
+            </div>
+
+            <section className="explosion-message" role="alert">
+              <button
+                type="button"
+                className="absolute top-2 right-2 inline-flex size-11 items-center justify-center rounded-lg text-ink hover:bg-amber"
+                aria-label="ปิดผลระเบิด"
+                onClick={() => setExplosion(null)}
+              >
+                <X className="size-5" aria-hidden="true" />
+              </button>
+              <div className="explosion-bomb-card" aria-hidden="true">
+                <CardArt type="bomb" className="size-24 sm:size-28" />
+              </div>
+              <b className="boom-word block">BOOM!</b>
+              <h2 className="mx-auto mt-2 max-w-md break-words text-2xl font-extrabold text-ink sm:text-3xl">
+                {explosion.mine
+                  ? 'คุณโดนเหมียวระเบิด'
+                  : `${explosion.names} ระเบิดแล้ว`}
+              </h2>
+              <p className="mt-2 mb-6 text-sm font-medium text-ink-2">
+                ไม่มี Defuse ออกจากรอบนี้
+              </p>
+              <button
+                type="button"
+                className="meow-btn inline-flex min-h-11 items-center justify-center bg-coral px-6 py-2.5 text-sm font-bold text-ink"
+                onClick={() => setExplosion(null)}
+              >
+                {explosion.mine ? 'ดูเพื่อนเล่นต่อ' : 'รับทราบ'}
+              </button>
+            </section>
           </div>
-          <section className="explosion-message" role="alert">
-            <button
-              type="button"
-              className="absolute top-2 right-2 inline-flex size-11 items-center justify-center rounded-lg text-ink hover:bg-amber"
-              aria-label="ปิดผลระเบิด"
-              onClick={() => setExplosion(null)}
-            >
-              <X className="size-5" aria-hidden="true" />
-            </button>
-            <b className="boom-word block">BOOM!</b>
-            <h2 className="mx-auto mt-2 max-w-md break-words text-2xl font-bold text-ink">
-              {explosion.mine
-                ? 'คุณโดนเหมียวระเบิด'
-                : `${explosion.names} ระเบิดแล้ว`}
-            </h2>
-            <p className="mt-2 mb-6 text-sm text-ink-2">
-              ไม่มี Defuse ออกจากรอบนี้
-            </p>
-            <button
-              type="button"
-              className="meow-btn inline-flex min-h-11 items-center justify-center bg-coral px-6 py-2.5 text-sm font-bold text-ink"
-              onClick={() => setExplosion(null)}
-            >
-              {explosion.mine ? 'ดูเพื่อนเล่นต่อ' : 'รับทราบ'}
-            </button>
-          </section>
         </div>
       )}
     </>

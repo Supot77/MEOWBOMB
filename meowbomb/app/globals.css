@@ -371,7 +371,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .fan-card.play-card:hover:not(:disabled) {
+  .fan-card.play-card:not(.is-arrange-active):hover:not(:disabled) {
     transform: translate(calc(-50% + var(--fan-x)), calc(var(--fan-y) - 16px)) rotate(var(--fan-angle));
   }
 }
@@ -387,7 +387,87 @@
   outline-offset: 2px;
 }
 
-.fan-card.play-card:active:not(:disabled) {
+.fan-card.play-card.arranging-card {
+  cursor: default;
+}
+
+.fan-card.play-card.is-arrange-active {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.fan-card.play-card.arranging-card:active {
+  transform: translate(calc(-50% + var(--fan-x)), var(--fan-y)) rotate(var(--fan-angle));
+}
+
+.hand-stage.is-arranging {
+  height: 376px;
+}
+
+.hand-stage.is-arranging .fan-card.play-card {
+  top: 72px;
+}
+
+.arrange-pill {
+  position: absolute;
+  top: -58px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 2px solid var(--color-ink);
+  border-radius: 999px;
+  background-color: var(--color-paper-3);
+  box-shadow: var(--shadow-sm);
+  white-space: nowrap;
+}
+
+.arrange-pill .meow-btn {
+  border-radius: 999px;
+  box-shadow: none;
+}
+
+.arrange-order-badge {
+  position: absolute;
+  top: -10px;
+  z-index: 6;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--color-ink);
+  border-radius: 999px;
+  background-color: var(--color-paper-3);
+  color: var(--color-ink);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.arrange-order-badge.is-left {
+  left: 6px;
+}
+
+.arrange-order-badge.is-right {
+  right: 6px;
+}
+
+.arrange-focus-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.fan-card.play-card:not(.arranging-card):active:not(:disabled) {
   transform: translate(calc(-50% + var(--fan-x)), -32px) rotate(0deg) scale(0.99);
 }
 
@@ -419,6 +499,10 @@
   height: 224px;
 }
 
+.hand-dock.is-compact .hand-stage.is-arranging {
+  height: 294px;
+}
+
 .hand-dock.is-compact.is-closed .hand-stage {
   height: 100px;
 }
@@ -429,6 +513,19 @@
   min-height: 196px;
   padding: 8px;
   gap: 3px;
+}
+
+.hand-dock.is-compact .hand-stage.is-arranging .fan-card.play-card {
+  top: 72px;
+}
+
+.hand-dock.is-compact .arrange-pill .meow-btn {
+  width: 36px;
+  height: 36px;
+}
+
+.hand-dock.is-compact .arrange-pill {
+  top: -54px;
 }
 
 .hand-dock.is-compact.is-closed .fan-card.play-card {
@@ -493,6 +590,28 @@
 
 .motion-shuffle .fan-card.play-card {
   animation: card-shuffle 460ms var(--ease-out);
+}
+
+.deck-shuffle-art {
+  animation: deck-shuffle 460ms var(--ease-out);
+}
+
+@keyframes deck-shuffle {
+  0% {
+    transform: translateX(0) rotate(0deg) scale(1);
+  }
+  20% {
+    transform: translateX(-8px) rotate(-8deg) scale(0.96);
+  }
+  45% {
+    transform: translateX(8px) rotate(8deg) scale(1.03);
+  }
+  70% {
+    transform: translateX(-5px) rotate(-4deg) scale(0.98);
+  }
+  100% {
+    transform: translateX(0) rotate(0deg) scale(1);
+  }
 }
 
 @keyframes card-shuffle {
@@ -790,6 +909,9 @@
   .hand-stage {
     height: 344px;
   }
+  .hand-stage.is-arranging {
+    height: 360px;
+  }
   .fan-card.play-card {
     width: 152px;
     min-height: 244px;
@@ -800,10 +922,16 @@
   .hand-dock.is-compact .hand-stage {
     height: 238px;
   }
+  .hand-dock.is-compact .hand-stage.is-arranging {
+    height: 298px;
+  }
   .hand-dock.is-compact .fan-card.play-card {
     top: 24px;
     width: 134px;
     min-height: 198px;
+  }
+  .hand-dock.is-compact .hand-stage.is-arranging .fan-card.play-card {
+    top: 72px;
   }
   .hand-dock.is-compact .play-card .card-art {
     width: 84px;

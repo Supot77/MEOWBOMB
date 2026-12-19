@@ -154,7 +154,15 @@ export default function CardHand({
     setCombo(false);
     onSelect([]);
     setOpen(true);
+    setCenter(Math.round(safeCenter));
     setOrderMessage('');
+  }
+
+  function moveArrangeCard(index: number, direction: -1 | 1) {
+    const nextIndex = index + direction;
+    if (nextIndex < 0 || nextIndex >= sortedIds.length) return;
+    setDraft(moveCard(sortedIds, index, direction));
+    setCenter(nextIndex);
   }
 
   function saveOrder() {
@@ -237,15 +245,38 @@ export default function CardHand({
           </button>
         )}
 
-        {open && orderKey && !arranging && (
-          <button
-            type="button"
-            className="meow-btn inline-flex min-h-10 items-center gap-2 bg-paper-3 px-4 py-2 text-sm font-semibold text-ink"
-            onClick={beginArrange}
-          >
-            <ArrowLeftRight className="size-4" aria-hidden="true" />
-            <span>จัดเรียงไพ่</span>
-          </button>
+        {open && orderKey && (
+          arranging ? (
+            <>
+              <button
+                type="button"
+                className="meow-btn inline-flex min-h-10 items-center gap-2 bg-coral px-4 py-2 text-sm font-bold text-ink"
+                disabled={busy}
+                onClick={saveOrder}
+              >
+                <Check className="size-4" aria-hidden="true" />
+                <span>ยืนยันการจัดเรียง</span>
+              </button>
+              <button
+                type="button"
+                className="meow-btn inline-flex min-h-10 items-center gap-2 bg-paper-3 px-3.5 py-2 text-sm font-semibold text-ink"
+                onClick={() => setArranging(false)}
+              >
+                <X className="size-4" aria-hidden="true" />
+                <span>ยกเลิก</span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              disabled={cards.length < 2}
+              className="meow-btn inline-flex min-h-10 items-center gap-2 bg-paper-3 px-4 py-2 text-sm font-semibold text-ink"
+              onClick={beginArrange}
+            >
+              <ArrowLeftRight className="size-4" aria-hidden="true" />
+              <span>จัดเรียงไพ่</span>
+            </button>
+          )
         )}
       </div>
 
@@ -259,70 +290,22 @@ export default function CardHand({
       )}
 
       {arranging && (
-        <section
-          className="mx-auto my-4 max-w-lg rounded-2xl border-2 border-ink bg-paper-3 p-4 shadow-(--shadow-card)"
-          aria-label="จัดเรียงไพ่"
+        <p
+          className="mx-2 mt-2 min-h-5 text-center text-xs text-ink-2"
+          aria-live="polite"
         >
-          <h3 className="text-base font-bold text-ink">จัดเรียงไพ่ในมือ</h3>
-          <ol className="my-3 max-h-72 divide-y divide-rule overflow-y-auto">
-            {cards.map((card, i) => {
-              const title = cardLabel?.(card) ?? card.type;
-              return (
-                <li
-                  key={card.id}
-                  className="flex items-center gap-2 py-2"
-                >
-                  <span className="flex-1 text-sm font-medium text-ink tabular-nums">
-                    {i + 1}. {title}
-                  </span>
-                  <button
-                    type="button"
-                    className="meow-btn inline-flex size-11 items-center justify-center bg-paper text-ink"
-                    disabled={i === 0}
-                    aria-label={`ย้าย ${title} ไปซ้าย`}
-                    onClick={() => setDraft(moveCard(sortedIds, i, -1))}
-                  >
-                    <ChevronLeft className="size-4" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="meow-btn inline-flex size-11 items-center justify-center bg-paper text-ink"
-                    disabled={i === cards.length - 1}
-                    aria-label={`ย้าย ${title} ไปขวา`}
-                    onClick={() => setDraft(moveCard(sortedIds, i, 1))}
-                  >
-                    <ChevronRight className="size-4" aria-hidden="true" />
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              className="meow-btn inline-flex min-h-11 items-center gap-2 bg-coral px-5 py-2 text-sm font-bold text-ink"
-              disabled={busy}
-              onClick={saveOrder}
-            >
-              <Check className="size-4" aria-hidden="true" />
-              <span>ยืนยัน</span>
-            </button>
-            <button
-              type="button"
-              className="meow-btn inline-flex min-h-11 items-center gap-2 bg-paper-3 px-4 py-2 text-sm font-semibold text-ink"
-              onClick={() => setArranging(false)}
-            >
-              <X className="size-4" aria-hidden="true" />
-              <span>ยกเลิก</span>
-            </button>
-          </div>
-        </section>
+          แตะไพ่ที่ต้องการ แล้วกดลูกศรบนไพ่เพื่อสลับซ้ายขวาบนมือจริง
+        </p>
       )}
 
       <div
         ref={box}
-        className="hand-stage"
+        className={cn('hand-stage', arranging && 'is-arranging')}
         onPointerDown={(e) => {
+          if (arranging && (e.target as HTMLElement).closest('.arrange-pill')) {
+            gesture.current.active = false;
+            return;
+          }
           gesture.current = {
             x: e.clientX,
             y: e.clientY,
@@ -364,7 +347,104 @@ export default function CardHand({
           const d = i - safeCenter;
           const shown = open && Math.abs(d) < 4;
           const raised = selected.includes(card.id);
+          const isArrangeActive =
+            arranging && Math.round(safeCenter) === i && shown;
           const tone = facedown ? 'nope' : getCardMeta(card.type).tone;
+          const title = cardLabel?.(card) ?? card.type;
+          const cardStyle = {
+            '--fan-x': `${open ? d * step : ((i % 5) - 2) * 3}px`,
+            '--fan-y': `${open ? Math.min(36, d * d * 3) : 32}px`,
+            '--fan-angle': `${
+              open
+                ? Math.max(-20, Math.min(20, d * 6))
+                : ((i % 5) - 2) * 2
+            }deg`,
+            zIndex: isArrangeActive
+              ? 65
+              : raised
+                ? 60
+                : 30 - Math.round(Math.abs(d)),
+            visibility: open && !shown ? 'hidden' : 'visible',
+          } as CSSProperties;
+
+          if (arranging) {
+            return (
+              <div
+                key={card.id}
+                role="group"
+                aria-label={`${title} ตำแหน่งที่ ${i + 1}`}
+                aria-hidden={!shown}
+                className={cn(
+                  'play-card fan-card arranging-card',
+                  tone !== 'neutral' && `tone-${tone}`,
+                  isArrangeActive && 'is-arrange-active',
+                  arrivals.includes(card.id) && 'arriving'
+                )}
+                style={cardStyle}
+              >
+                {isArrangeActive ? (
+                  <div
+                    className="arrange-pill"
+                    role="toolbar"
+                    aria-label={`ย้าย ${title}`}
+                    onPointerDown={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      disabled={i === 0}
+                      aria-label={`ย้าย ${title} ไปซ้าย`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        moveArrangeCard(i, -1);
+                      }}
+                      className="meow-btn inline-flex size-10 items-center justify-center bg-amber text-ink"
+                    >
+                      <ChevronLeft className="size-4" aria-hidden="true" />
+                    </button>
+                    <span className="min-w-9 text-center text-xs font-extrabold text-ink tabular-nums">
+                      {i + 1}/{cards.length}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={i === cards.length - 1}
+                      aria-label={`ย้าย ${title} ไปขวา`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        moveArrangeCard(i, 1);
+                      }}
+                      className="meow-btn inline-flex size-10 items-center justify-center bg-amber text-ink"
+                    >
+                      <ChevronRight className="size-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <span
+                      className={cn(
+                        'arrange-order-badge tabular-nums',
+                        d < 0 ? 'is-left' : 'is-right'
+                      )}
+                      aria-hidden="true"
+                    >
+                      {i + 1}
+                    </span>
+                    <button
+                      type="button"
+                      tabIndex={shown ? 0 : -1}
+                      aria-label={`เลื่อนดู ${title} เพื่อจัดเรียง`}
+                      className="arrange-focus-hit"
+                      onClick={(e) => {
+                        if (e.detail === 0) gesture.current.moved = false;
+                        if (!gesture.current.moved) setCenter(i);
+                      }}
+                    />
+                  </>
+                )}
+                {render(card)}
+              </div>
+            );
+          }
+
           return (
             <button
               key={card.id}
@@ -379,19 +459,7 @@ export default function CardHand({
                 raised && 'selected',
                 arrivals.includes(card.id) && 'arriving'
               )}
-              style={
-                {
-                  '--fan-x': `${open ? d * step : ((i % 5) - 2) * 3}px`,
-                  '--fan-y': `${open ? Math.min(36, d * d * 3) : 32}px`,
-                  '--fan-angle': `${
-                    open
-                      ? Math.max(-20, Math.min(20, d * 6))
-                      : ((i % 5) - 2) * 2
-                  }deg`,
-                  zIndex: raised ? 60 : 30 - Math.round(Math.abs(d)),
-                  visibility: open && !shown ? 'hidden' : 'visible',
-                } as CSSProperties
-              }
+              style={cardStyle}
               onClick={(e) => {
                 if (e.detail === 0) gesture.current.moved = false;
                 tap(card);

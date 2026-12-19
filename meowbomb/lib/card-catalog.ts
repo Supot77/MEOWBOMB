@@ -55,7 +55,7 @@ export const CARD_META: Record<CardType, CardMeta> = {
   shuffle: {
     thai: "สับให้วุ่น",
     english: "Shuffle",
-    description: "สับกองจั่วใหม่ทั้งหมด",
+    description: "สับกองจั่วใหม่ กดสับซ้ำได้หลายครั้ง",
     tone: "neutral",
     category: "ป่วนกอง",
     spriteIndex: 5,

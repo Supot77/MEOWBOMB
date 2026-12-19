@@ -457,6 +457,7 @@ export default function GameTable({
   arrivals,
   motion,
   shuffleTick = 0,
+  deckShuffleTick = 0,
   busy,
   onAction,
   onReplay,
@@ -475,8 +476,9 @@ export default function GameTable({
   position: number;
   onPositionChange: (pos: number) => void;
   arrivals: string[];
-  motion: 'draw' | 'play' | 'shuffle' | null;
+  motion: 'draw' | 'play' | 'shuffle' | 'deck_shuffle' | null;
   shuffleTick?: number;
+  deckShuffleTick?: number;
   busy: boolean;
   onAction: (input: GameActionInput) => void;
   onReplay: () => void;
@@ -518,6 +520,42 @@ export default function GameTable({
     setPrevActiveTurn(activeTurn);
     if (combo) setCombo(false);
   }
+
+  const lostStorageKey = `meowbomb-lost-dismissed:${room.code}:${me}`;
+  const [dismissedLostId, setDismissedLostId] = useState<string>(() => {
+    if (typeof window === 'undefined') return '';
+    try {
+      return sessionStorage.getItem(lostStorageKey) ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const [prevLostStorageKey, setPrevLostStorageKey] = useState(lostStorageKey);
+  if (prevLostStorageKey !== lostStorageKey) {
+    setPrevLostStorageKey(lostStorageKey);
+    let saved = '';
+    if (typeof window !== 'undefined') {
+      try {
+        saved = sessionStorage.getItem(lostStorageKey) ?? '';
+      } catch {
+        // Ignore storage errors.
+      }
+    }
+    setDismissedLostId(saved);
+  }
+  const dismissLostCard = (id: string) => {
+    setDismissedLostId(id);
+    try {
+      sessionStorage.setItem(lostStorageKey, id);
+    } catch {
+      // Ignore storage errors.
+    }
+  };
+  const showLostCard =
+    !isSpectator &&
+    g.phase !== 'finished' &&
+    Boolean(g.lostCard) &&
+    g.lostCard?.id !== dismissedLostId;
 
   const singleCard = chosen.length === 1 ? chosen[0] : null;
   const singleBlocked =
@@ -976,7 +1014,11 @@ export default function GameTable({
                   disabled={busy || !mine || g.phase !== 'turn'}
                   onClick={() => onAction({ type: 'draw' })}
                 >
-                  <CardArt type="back" />
+                  <CardArt
+                    key={`deck-${deckShuffleTick}`}
+                    type="back"
+                    className={cn(motion === 'deck_shuffle' && 'deck-shuffle-art')}
+                  />
                   <b className="text-xs font-bold text-ink sm:text-sm">จั่วไพ่</b>
                   <small className="text-[11px] text-ink-2 tabular-nums sm:text-xs">
                     เหลือ {g.deckCount} ใบ
@@ -1070,6 +1112,50 @@ export default function GameTable({
         )}
 
         {/* Private action prompts */}
+        {g.privatePrompt?.type === 'shuffle' && (
+          <section className="flex flex-wrap items-center gap-3 rounded-2xl border-2 border-ink bg-mint p-4 shadow-(--shadow-card)">
+            <div className="min-w-0 flex-1">
+              <b className="block text-sm font-bold text-ink">
+                สับให้วุ่น! กองจั่วถูกสับแล้ว
+              </b>
+              <p className="text-xs font-medium text-ink-2 tabular-nums">
+                สับแล้ว {g.privatePrompt.count} ครั้ง กดสับเพิ่มได้อีกหลายครั้งก่อนกดเสร็จสิ้น
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onAction({ type: 'shuffle_deck' })}
+              className="meow-btn inline-flex min-h-10 items-center gap-2 bg-paper-3 px-4 py-2 text-sm font-bold text-ink"
+            >
+              <Shuffle
+                className={cn('size-4', motion === 'deck_shuffle' && 'animate-spin')}
+                aria-hidden="true"
+              />
+              <span>สับกองจั่ว</span>
+              <span className="rounded-full bg-amber px-2 py-0.5 text-xs font-bold tabular-nums">
+                {g.privatePrompt.count}
+              </span>
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onAction({ type: 'shuffle_ready' })}
+              className="meow-btn inline-flex min-h-10 items-center gap-2 bg-coral px-4 py-2 text-sm font-bold text-ink"
+            >
+              <Check className="size-4" aria-hidden="true" />
+              <span>เสร็จสิ้น</span>
+            </button>
+          </section>
+        )}
+
+        {!g.privatePrompt && g.phase === 'shuffle' && (
+          <p className="py-2 text-center text-sm font-medium text-ink-2 tabular-nums">
+            รอ {actorName || 'เพื่อน'} สับกองจั่วและกดเสร็จสิ้น (สับแล้ว{' '}
+            {g.pending?.shuffleCount ?? 1} ครั้ง)
+          </p>
+        )}
+
         {g.privatePrompt?.type === 'pair_shuffle' && (
           <section className="flex flex-wrap items-center gap-3 rounded-2xl border-2 border-ink bg-mint p-4 shadow-(--shadow-card)">
             <b className="flex-1 text-sm font-bold text-ink">
@@ -1170,6 +1256,43 @@ export default function GameTable({
               รอเพื่อนเลือก ({getActionLabel(g.phase)})
             </p>
           )}
+
+        {/* Private lost card notice after a random Pair steal */}
+        {showLostCard && g.lostCard && (
+          <section
+            role="status"
+            aria-live="polite"
+            aria-label="แจ้งเตือนไพ่ที่ถูกสุ่มไป"
+            className="flex flex-wrap items-center gap-3 rounded-2xl border-2 border-danger bg-coral-soft p-3.5 shadow-(--shadow-card)"
+          >
+            <div className="shrink-0 rounded-xl border-2 border-ink bg-paper-3 p-1.5 shadow-(--shadow-sm)">
+              <CardArt
+                type={g.lostCard.card.type}
+                className="size-12 sm:size-14"
+              />
+            </div>
+            <div className="min-w-0 flex-1">
+              <b className="block text-sm font-extrabold text-ink">
+                คุณเสียไพ่: {getCardMeta(g.lostCard.card.type).thai}
+              </b>
+              <p className="text-xs font-medium text-ink-2">
+                {g.lostCard.actorName} สุ่มหยิบไพ่{' '}
+                <span className="font-display font-semibold text-ink">
+                  {getCardMeta(g.lostCard.card.type).english}
+                </span>{' '}
+                ไปจากมือคุณ
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => dismissLostCard(g.lostCard!.id)}
+              className="meow-btn inline-flex min-h-10 shrink-0 items-center gap-1.5 bg-paper-3 px-3.5 py-2 text-xs font-bold text-ink"
+            >
+              <Check className="size-4 text-mint-deep" aria-hidden="true" />
+              <span>รับทราบ</span>
+            </button>
+          </section>
+        )}
 
         {/* Bottom Player Dock (6 o'clock seat) OR Spectator Peek Zone */}
         <section

@@ -29,8 +29,9 @@ export default function Page() {
   const [position, setPosition] = useState(0);
   const [help, setHelp] = useState(false);
   const [arrivals, setArrivals] = useState<string[]>([]);
-  const [motion, setMotion] = useState<'draw' | 'play' | 'shuffle' | null>(null);
+  const [motion, setMotion] = useState<'draw' | 'play' | 'shuffle' | 'deck_shuffle' | null>(null);
   const [shuffleTick, setShuffleTick] = useState(0);
+  const [deckShuffleTick, setDeckShuffleTick] = useState(0);
   const [actionNotice, setActionNotice] = useState('');
   const [roomFull, setRoomFull] = useState(false);
 
@@ -42,6 +43,7 @@ export default function Page() {
     setPrevTurnKey(turnKey);
     if (selected.length > 0) setSelected([]);
     if (shuffleTick > 0) setShuffleTick(0);
+    if (deckShuffleTick > 0) setDeckShuffleTick(0);
   }
 
   const latest = useRef({ s, token, code });
@@ -129,11 +131,24 @@ export default function Page() {
               nextState.game.phase === 'pair_shuffle' &&
               old.hand.map((c) => c.id).join('|') !==
                 nextState.game.hand.map((c) => c.id).join('|');
+            const deckShuffleChanged =
+              nextState.game.phase === 'shuffle' &&
+              (old.phase !== 'shuffle' ||
+                (nextState.game.pending?.shuffleCount ?? 0) >
+                  (old.pending?.shuffleCount ?? 0));
             if (added.length) {
               setArrivals(added.map((c: Card) => c.id));
               setMotion('draw');
             } else if (nextState.game.discard.length > old.discard.length) {
               setMotion('play');
+            } else if (
+              deckShuffleChanged ||
+              (!isPoll &&
+                op === 'action' &&
+                actionInput?.type === 'shuffle_deck')
+            ) {
+              setMotion('deck_shuffle');
+              setDeckShuffleTick((t) => t + 1);
             } else if (
               handOrderChanged ||
               (!isPoll &&
@@ -294,7 +309,7 @@ export default function Page() {
       setArrivals([]);
     }, 900);
     return () => clearTimeout(t);
-  }, [motion, s?.game?.discard.length]);
+  }, [motion, s?.game?.discard.length, shuffleTick, deckShuffleTick]);
 
   useEffect(() => {
     if (!actionNotice) return;
@@ -407,6 +422,7 @@ export default function Page() {
             arrivals={arrivals}
             motion={motion}
             shuffleTick={shuffleTick}
+            deckShuffleTick={deckShuffleTick}
             busy={busy}
             onAction={sendAction}
             onReplay={() => void api('replay')}

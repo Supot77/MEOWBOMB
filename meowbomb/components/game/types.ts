@@ -32,9 +32,11 @@ export type PendingAction = {
   nopes: number;
   passes: string[];
   attackTurns?: number;
+  shuffleCount?: number;
 };
 
 export type PrivatePrompt =
+  | { type: "shuffle"; count: number }
   | { type: "pair_shuffle" }
   | { type: "pair_pick"; count: number }
   | { type: "future" | "alter_future"; cards: Card[] }
@@ -55,6 +57,14 @@ export type ReceivedCardCue = {
   card: Card;
 };
 
+export type LostCardNotice = {
+  id: string;
+  actorId: string;
+  actorName: string;
+  card: Card;
+  at: number;
+};
+
 export type GameView = {
   phase:
     | "turn"
@@ -65,7 +75,8 @@ export type GameView = {
     | "finished"
     | "pair_shuffle"
     | "pair_pick"
-    | "alter_future";
+    | "alter_future"
+    | "shuffle";
   currentPlayerId: string;
   turnsOwed: number;
   players: PublicPlayer[];
@@ -78,6 +89,7 @@ export type GameView = {
   deadPeekAllowed?: boolean;
   spectateHands?: SpectatedHand[];
   receivedCard?: ReceivedCardCue | null;
+  lostCard?: LostCardNotice | null;
   privatePrompt: PrivatePrompt | null;
 };
 
@@ -99,6 +111,8 @@ export type GameActionInput =
   | { type: "draw" }
   | { type: "pass" }
   | { type: "nope"; cardId?: string }
+  | { type: "shuffle_deck" }
+  | { type: "shuffle_ready" }
   | { type: "pair_shuffle" }
   | { type: "pair_ready" }
   | { type: "pair_pick"; position: number }
